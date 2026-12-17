@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Download, Pencil, Plus, Printer, Trash2, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/auth/AuthProvider';
@@ -16,6 +16,7 @@ import type { Item, ItemStatus } from '@/lib/types';
 import { lazy, Suspense } from 'react';
 const ImportDialog = lazy(() => import('./ImportDialog').then((m) => ({ default: m.ImportDialog })));
 import { ItemFormDialog } from './ItemFormDialog';
+import { LabelPrintDialog } from './LabelPrintDialog';
 
 const statusColor = { in_stock: 'green', sold: 'navy', removed: 'gray' } as const;
 
@@ -35,6 +36,7 @@ export function InventoryPage() {
   const [editing, setEditing] = useState<Item | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
 
   const catById = useMemo(() => new Map((cats.data ?? []).map((c) => [c.id, c])), [cats.data]);
   const rows = useMemo(() => {
@@ -78,6 +80,9 @@ export function InventoryPage() {
         <Button variant="secondary" disabled={!goldPrice || !cats.data}
           onClick={() => void import('./exportExcel').then((m) => m.exportInventory(itemsQ.data ?? [], cats.data ?? [], goldPrice!, gpk))}>
           <Download className="h-4 w-4" />{t('common.export')}
+        </Button>
+        <Button variant="secondary" disabled={rows.length === 0} onClick={() => setLabelsOpen(true)}>
+          <Printer className="h-4 w-4" />{t('inventory.printLabels')}
         </Button>
         {isAdmin && <Button variant="secondary" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4" />{t('inventory.import')}</Button>}
         {isAdmin && <Button onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="h-4 w-4" />{t('inventory.addItem')}</Button>}
@@ -194,6 +199,7 @@ export function InventoryPage() {
 
       {isAdmin && <ItemFormDialog open={formOpen} onClose={() => setFormOpen(false)} item={editing} defaultCategoryId={catId === 'all' ? undefined : catId} />}
       {isAdmin && importOpen && <Suspense fallback={null}><ImportDialog open={importOpen} onClose={() => setImportOpen(false)} /></Suspense>}
+      {labelsOpen && <LabelPrintDialog items={rows} onClose={() => setLabelsOpen(false)} />}
     </div>
   );
 }

@@ -40,6 +40,8 @@ const en = {
     deleteConfirm: 'Delete {{code}}? This cannot be undone.',
     deleted: 'Item deleted',
     deleteBlocked: 'This item is on a voucher and cannot be deleted.',
+    printLabels: 'Print labels',
+    printLabelsHelp: 'Barcode labels for the {{count}} items shown. Each barcode is the item code, so it scans at the POS. Cut along the dashed lines.',
     soldWarning: 'This item is sold. Changing it does not change the voucher.',
     importTitle: 'Import from Excel', importHelp: 'Choose the inventory workbook (same layout as “SPG Inventory.xlsx”). Items are matched by code: existing codes are updated, new codes are added. Sold items stay sold.',
     importPreview: '{{count}} items found', importRun: 'Import {{count}} items', importDone: 'Imported {{count}} items',
