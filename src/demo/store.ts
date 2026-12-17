@@ -144,6 +144,15 @@ export function resetDemoStore(role: Profile['role'] = 'admin'): DemoStore {
   return store;
 }
 
+export function demoDeleteItem(id: string): void {
+  const s = getDemoStore();
+  const onVoucher = s.sales.some((sale) => (sale.sale_items ?? []).some((line) => line.item_id === id));
+  if (onVoucher) throw new Error('sale_items_item_id_fkey');
+  const next = s.items.filter((i) => i.id !== id);
+  if (next.length === s.items.length) throw new Error('NOT_FOUND');
+  s.items = next;
+}
+
 export function demoCurrentGold(): number {
   return getDemoStore().goldPrices[0]?.price_per_kyat ?? 0;
 }

@@ -1,12 +1,17 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { Download, Pencil, Plus, Upload } from 'lucide-react';
+import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/auth/AuthProvider';
-import { Badge, Button, Card, Empty, ErrorBox, Input, Loading, PageHeader, Select } from '@/components/ui';
-import { useCategories, useItems, usePricing } from '@/hooks/data';
+import { Badge, Button, Card, Empty, ErrorBox, Input, Loading, PageHeader, Select, useToast } from '@/components/ui';
+import { isDemo } from '@/demo/mode';
+import { demoDeleteItem } from '@/demo/store';
+import { qk, useCategories, useItems, usePricing } from '@/hooks/data';
+import { errorMessage } from '@/lib/errors';
 import { catName, formatGrams, formatKPY, formatMMK, formatNumber } from '@/lib/format';
 import { wastageKyat } from '@/lib/pricing';
+import { supabase } from '@/lib/supabase';
 import type { Item, ItemStatus } from '@/lib/types';
 import { lazy, Suspense } from 'react';
 const ImportDialog = lazy(() => import('./ImportDialog').then((m) => ({ default: m.ImportDialog })));
@@ -16,6 +21,8 @@ const statusColor = { in_stock: 'green', sold: 'navy', removed: 'gray' } as cons
 
 export function InventoryPage() {
   const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
   const { hasRole } = useAuth();
   const isAdmin = hasRole('admin');
   const itemsQ = useItems();
@@ -38,6 +45,29 @@ export function InventoryPage() {
   }, [itemsQ.data, catId, status, search]);
   const value = rows.reduce((s, i) => s + (i.status === 'in_stock' ? priceOf(i) ?? 0 : 0), 0);
   const countIn = (id: number | 'all') => (itemsQ.data ?? []).filter((i) => (id === 'all' || i.category_id === id) && (status === 'all' || i.status === status)).length;
+
+  const del = useMutation({
+    mutationFn: async (item: Item) => {
+      if (isDemo()) {
+        demoDeleteItem(item.id);
+        return;
+      }
+      const { error } = await supabase.from('items').delete().eq('id', item.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast(t('inventory.deleted'));
+      void qc.invalidateQueries({ queryKey: qk.items });
+    },
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      toast(/23503|sale_items|foreign key/i.test(msg) ? t('inventory.deleteBlocked') : errorMessage(e), 'error');
+    },
+  });
+
+  function remove(item: Item) {
+    if (window.confirm(t('inventory.deleteConfirm', { code: item.code }))) del.mutate(item);
+  }
 
   if (itemsQ.isLoading) return <Loading />;
   if (itemsQ.error) return <ErrorBox error={itemsQ.error} onRetry={() => itemsQ.refetch()} />;
@@ -101,9 +131,14 @@ export function InventoryPage() {
                     <div className="col-span-2 min-w-0"><dt className="text-slate-400">{t('item.labour')}</dt><dd className="m-0">{i.labour_fee ? formatMMK(i.labour_fee, false) : '—'}</dd></div>
                   </dl>
                   {isAdmin && (
-                    <Button variant="secondary" size="sm" className="w-full" onClick={() => { setEditing(i); setFormOpen(true); }}>
-                      <Pencil className="h-4 w-4" />{t('common.edit')}
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button variant="secondary" size="sm" className="flex-1" onClick={() => { setEditing(i); setFormOpen(true); }}>
+                        <Pencil className="h-4 w-4" />{t('common.edit')}
+                      </Button>
+                      <Button variant="danger" size="sm" className="flex-1" loading={del.isPending && del.variables?.id === i.id} onClick={() => remove(i)}>
+                        <Trash2 className="h-4 w-4" />{t('common.delete')}
+                      </Button>
+                    </div>
                   )}
                 </li>
               );
@@ -142,8 +177,9 @@ export function InventoryPage() {
                       <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular">{formatMMK(priceOf(i))}</td>
                       <td className="px-3 py-2"><Badge color={statusColor[i.status]}>{t(`item.status.${i.status}`)}</Badge></td>
                       {isAdmin && (
-                        <td className="px-3 py-2">
+                        <td className="whitespace-nowrap px-3 py-2 text-right">
                           <Button variant="ghost" size="sm" onClick={() => { setEditing(i); setFormOpen(true); }} aria-label={t('common.edit')}><Pencil className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="sm" loading={del.isPending && del.variables?.id === i.id} onClick={() => remove(i)} aria-label={t('common.delete')}><Trash2 className="h-4 w-4 text-red-500" /></Button>
                         </td>
                       )}
                     </tr>

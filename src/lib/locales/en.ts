@@ -37,6 +37,9 @@ const en = {
   inventory: {
     title: 'Inventory', addItem: 'Add item', editItem: 'Edit item', import: 'Import Excel', itemsCount: '{{count}} items',
     stockValue: 'Stock value', searchPlaceholder: 'Search code or name…', saved: 'Item saved', markRemoved: 'Mark removed',
+    deleteConfirm: 'Delete {{code}}? This cannot be undone.',
+    deleted: 'Item deleted',
+    deleteBlocked: 'This item is on a voucher and cannot be deleted.',
     soldWarning: 'This item is sold. Changing it does not change the voucher.',
     importTitle: 'Import from Excel', importHelp: 'Choose the inventory workbook (same layout as “SPG Inventory.xlsx”). Items are matched by code: existing codes are updated, new codes are added. Sold items stay sold.',
     importPreview: '{{count}} items found', importRun: 'Import {{count}} items', importDone: 'Imported {{count}} items',

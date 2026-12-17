@@ -39,6 +39,9 @@ const my: Translation = {
   inventory: {
     title: 'ပစ္စည်းစာရင်း', addItem: 'ပစ္စည်းအသစ်', editItem: 'ပစ္စည်းပြင်ရန်', import: 'Excel မှ ထည့်မည်', itemsCount: 'ပစ္စည်း {{count}} ခု',
     stockValue: 'လက်ကျန်တန်ဖိုး', searchPlaceholder: 'ကုတ် သို့မဟုတ် အမည်ဖြင့် ရှာပါ…', saved: 'သိမ်းပြီးပါပြီ', markRemoved: 'ဖယ်ရှားမည်',
+    deleteConfirm: '{{code}} ကို ဖျက်မလား? ပြန်မရပါ။',
+    deleted: 'ဖျက်ပြီးပါပြီ',
+    deleteBlocked: 'ဤပစ္စည်း ဘောင်ချာတွင် ပါနေသောကြောင့် ဖျက်၍ မရပါ။',
     soldWarning: 'ဤပစ္စည်း ရောင်းပြီးပါပြီ။ ပြင်ဆင်ခြင်းသည် ဘောင်ချာကို မပြောင်းပါ။',
     importTitle: 'Excel မှ ထည့်သွင်းရန်', importHelp: 'ပစ္စည်းစာရင်း Excel ဖိုင် (“SPG Inventory.xlsx” ပုံစံ) ကို ရွေးပါ။ ကုတ်တူလျှင် ပြင်ဆင်မည်၊ ကုတ်အသစ်ဖြစ်လျှင် ထည့်မည်။ ရောင်းပြီးပစ္စည်းများ မပြောင်းပါ။',
     importPreview: 'ပစ္စည်း {{count}} ခု တွေ့ပါသည်', importRun: '{{count}} ခု ထည့်မည်', importDone: '{{count}} ခု ထည့်ပြီးပါပြီ',
