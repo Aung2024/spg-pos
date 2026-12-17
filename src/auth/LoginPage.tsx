@@ -9,7 +9,7 @@ import { homePathFor, useAuth } from './AuthProvider';
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { session, profile, loading, signIn, signOut, enterDemoMode } = useAuth();
+  const { session, profile, loading, signIn, signOut } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,16 +81,6 @@ export function LoginPage() {
           <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!supabaseConfigured}>
             {t('login.submit')}
           </Button>
-
-          <div className="relative py-1 text-center text-xs text-slate-400">
-            <span className="relative z-10 bg-white px-2">{t('login.or')}</span>
-            <span className="absolute inset-x-0 top-1/2 h-px bg-slate-200" />
-          </div>
-
-          <Button type="button" variant="gold" size="lg" className="w-full" onClick={() => enterDemoMode('admin')}>
-            {t('login.demo')}
-          </Button>
-          <p className="text-center text-xs text-slate-500">{t('login.demoHelp')}</p>
         </form>
       </div>
     </div>
