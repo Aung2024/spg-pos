@@ -21,13 +21,17 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
     { label: t('common.lastMonth'), r: lastMonthRange() },
   ];
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {presets.map((p) => (
-        <Button key={p.label} size="sm" variant={value.from === p.r.from && value.to === p.r.to ? 'primary' : 'secondary'} onClick={() => onChange(p.r)}>{p.label}</Button>
-      ))}
-      <Input type="date" className="w-auto py-1" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })} />
-      <span className="text-slate-400">–</span>
-      <Input type="date" className="w-auto py-1" value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} />
+    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex flex-wrap gap-2">
+        {presets.map((p) => (
+          <Button key={p.label} size="sm" variant={value.from === p.r.from && value.to === p.r.to ? 'primary' : 'secondary'} onClick={() => onChange(p.r)}>{p.label}</Button>
+        ))}
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
+        <Input type="date" className="min-w-0 flex-1 py-1 sm:!w-36 sm:flex-none" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })} />
+        <span className="shrink-0 text-slate-400">–</span>
+        <Input type="date" className="min-w-0 flex-1 py-1 sm:!w-36 sm:flex-none" value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} />
+      </div>
     </div>
   );
 }

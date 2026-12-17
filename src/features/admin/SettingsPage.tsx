@@ -91,18 +91,18 @@ function ExpenseCategories() {
     <Card title={t('settings.expenseCategories')}>
       <ul className="divide-y divide-slate-100 text-sm">
         {(cats.data ?? []).map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-2 px-4 py-2">
-            <span>{c.name_my} <span className="text-slate-400">· {c.name_en}</span></span>
-            <button onClick={() => toggle.mutate({ id: c.id, active: !c.active })}>
+          <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2">
+            <span className="min-w-0 break-words">{c.name_my} <span className="text-slate-400">· {c.name_en}</span></span>
+            <button className="shrink-0" onClick={() => toggle.mutate({ id: c.id, active: !c.active })}>
               {c.active ? <Badge color="green">{t('common.active')}</Badge> : <Badge>{t('common.inactive')}</Badge>}
             </button>
           </li>
         ))}
       </ul>
-      <form className="flex gap-2 border-t border-slate-100 p-3" onSubmit={(e) => { e.preventDefault(); if (my.trim()) add.mutate(); }}>
+      <form className="flex flex-col gap-2 border-t border-slate-100 p-3 sm:flex-row sm:items-center" onSubmit={(e) => { e.preventDefault(); if (my.trim()) add.mutate(); }}>
         <Input placeholder={t('settings.nameMy')} value={my} onChange={(e) => setMy(e.target.value)} />
         <Input placeholder={t('settings.nameEn')} value={en} onChange={(e) => setEn(e.target.value)} />
-        <Button type="submit" disabled={!my.trim()} loading={add.isPending}><Plus className="h-4 w-4" /></Button>
+        <Button type="submit" className="shrink-0" disabled={!my.trim()} loading={add.isPending}><Plus className="h-4 w-4" /></Button>
       </form>
     </Card>
   );
@@ -131,16 +131,16 @@ function ItemCategories() {
       <ul className="divide-y divide-slate-100 text-sm">
         {(cats.data ?? []).map((c) => (
           <li key={c.id} className="flex items-center gap-3 px-4 py-2">
-            <span className="w-10 font-bold text-navy-700">{c.prefix}</span>
-            <span>{c.name_my} <span className="text-slate-400">· {c.name_en}</span></span>
+            <span className="w-10 shrink-0 font-bold text-navy-700">{c.prefix}</span>
+            <span className="min-w-0 break-words">{c.name_my} <span className="text-slate-400">· {c.name_en}</span></span>
           </li>
         ))}
       </ul>
-      <form className="flex gap-2 border-t border-slate-100 p-3" onSubmit={(e) => { e.preventDefault(); if (prefix && my.trim()) add.mutate(); }}>
-        <Input className="w-20" placeholder={t('settings.prefix')} value={prefix} maxLength={3} onChange={(e) => setPrefix(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />
+      <form className="flex flex-col gap-2 border-t border-slate-100 p-3 sm:flex-row sm:items-center" onSubmit={(e) => { e.preventDefault(); if (prefix && my.trim()) add.mutate(); }}>
+        <Input className="sm:!w-20" placeholder={t('settings.prefix')} value={prefix} maxLength={3} onChange={(e) => setPrefix(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />
         <Input placeholder={t('settings.nameMy')} value={my} onChange={(e) => setMy(e.target.value)} />
         <Input placeholder={t('settings.nameEn')} value={en} onChange={(e) => setEn(e.target.value)} />
-        <Button type="submit" disabled={!prefix || !my.trim()} loading={add.isPending}><Plus className="h-4 w-4" /></Button>
+        <Button type="submit" className="shrink-0" disabled={!prefix || !my.trim()} loading={add.isPending}><Plus className="h-4 w-4" /></Button>
       </form>
     </Card>
   );

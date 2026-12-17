@@ -35,7 +35,9 @@ export function PosPage() {
   const [payment, setPayment] = useState<PaymentMethod>('cash');
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [lastSale, setLastSale] = useState<Sale | null>(null);
+  const finePointer = useRef(typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches);
 
   const inStock = useMemo(() => (itemsQ.data ?? []).filter((i) => i.status === 'in_stock'), [itemsQ.data]);
   const byId = useMemo(() => new Map(inStock.map((i) => [i.id, i])), [inStock]);
@@ -125,6 +127,7 @@ export function PosPage() {
     },
     onSuccess: (sale) => {
       setConfirming(false);
+      setCartOpen(false);
       setLastSale(sale);
       toast(t('pos.saleDone'));
       reset();
@@ -141,13 +144,65 @@ export function PosPage() {
   if (itemsQ.isLoading) return <Loading />;
   if (itemsQ.error) return <ErrorBox error={itemsQ.error} onRetry={() => itemsQ.refetch()} />;
 
+  const cartCard = (
+    <Card className="h-fit lg:sticky lg:top-0" title={<span className="flex items-center gap-2"><ShoppingBag className="h-5 w-5 text-gold-600" />{t('pos.cart')} ({cartItems.length})</span>}
+      actions={cartItems.length > 0 && <Button variant="ghost" size="sm" onClick={reset}><Trash2 className="h-4 w-4" />{t('pos.clear')}</Button>}>
+      <div className="divide-y divide-slate-100">
+        {cartItems.length === 0 && <p className="p-6 text-center text-sm text-slate-500">{t('pos.emptyCart')}</p>}
+        {cartItems.map((i) => (
+          <div key={i.id} className="flex items-start gap-2 px-4 py-2">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold"><span className="text-navy-700">{i.code}</span> · <span className="break-words">{i.name}</span></div>
+              <div className="text-xs text-slate-500">{catName(catById.get(i.category_id))} · {formatKPY(totalWeightOf(i))}{i.labour_fee ? ` · ${t('item.labour')} ${formatMMK(i.labour_fee)}` : ''}</div>
+            </div>
+            <div className="shrink-0 text-right text-sm font-semibold tabular">{formatMMK(priceOf(i))}</div>
+            <button onClick={() => setCart((c) => c.filter((x) => x !== i.id))} className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove"><X className="h-4 w-4" /></button>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-3 border-t border-slate-100 p-4">
+        <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+          <Field label={t('pos.customerName')}><Input value={customer.name} onChange={(e) => setCustomer({ ...customer, name: e.target.value })} /></Field>
+          <Field label={t('pos.customerPhone')}><Input inputMode="tel" value={customer.phone} onChange={(e) => setCustomer({ ...customer, phone: e.target.value })} /></Field>
+        </div>
+        <Field label={t('pos.customerAddress')}><Input value={customer.address} onChange={(e) => setCustomer({ ...customer, address: e.target.value })} /></Field>
+        <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+          <Field label={t('pos.discount')}><NumberInput value={discount} onChange={setDiscount} /></Field>
+          <Field label={t('pos.payment')}>
+            <Select value={payment} onChange={(e) => setPayment(e.target.value as PaymentMethod)}>
+              {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{t(`payment.${m}`)}</option>)}
+            </Select>
+          </Field>
+        </div>
+        <Field label={t('common.note')}><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+
+        <dl className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
+          <Row label={t('pos.subtotal')} value={formatMMK(subtotal)} />
+          {disc > 0 && <Row label={t('pos.discount')} value={`− ${formatMMK(disc)}`} />}
+          {taxPct > 0 && <Row label={`${t('pos.tax')} (${taxPct}%)`} value={formatMMK(tax)} />}
+          <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-2">
+            <dt className="font-semibold">{t('pos.grandTotal')}</dt>
+            <dd className="text-right text-xl font-bold text-navy-900 tabular">{formatMMK(total)}</dd>
+          </div>
+        </dl>
+        {(discount ?? 0) > subtotal && <p className="text-xs text-red-600">{t('errors.BAD_DISCOUNT')}</p>}
+        <Button variant="gold" size="lg" className="w-full" disabled={!cartItems.length || goldPrice == null || (discount ?? 0) > subtotal}
+          onClick={() => setConfirming(true)}>
+          {t('pos.checkout')}
+        </Button>
+        {goldPrice == null && <p className="text-xs text-red-600">{t('errors.NO_GOLD_PRICE')}</p>}
+      </div>
+    </Card>
+  );
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-4">
       {/* Item picker */}
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-3 pb-24 lg:pb-0">
         <div className="relative">
           <ScanLine className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-          <Input ref={scanRef} autoFocus value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onScanKey}
+          <Input ref={scanRef} autoFocus={finePointer.current} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onScanKey}
             placeholder={t('pos.scanPlaceholder')} className="py-3 pl-10 text-base" />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -170,8 +225,8 @@ export function PosPage() {
                   {inCart ? <ShoppingBag className="h-4 w-4 text-gold-600" /> : <Plus className="h-4 w-4 text-slate-300" />}
                 </div>
                 <div className="truncate text-sm font-medium">{i.name || catName(catById.get(i.category_id))}</div>
-                <div className="text-xs text-slate-500">{catName(catById.get(i.category_id))} · {formatKPY(totalWeightOf(i))}</div>
-                <div className="mt-1 font-bold text-navy-900 tabular">{formatMMK(priceOf(i))}</div>
+                <div className="truncate text-xs text-slate-500">{catName(catById.get(i.category_id))} · {formatKPY(totalWeightOf(i))}</div>
+                <div className="mt-1 text-sm font-bold leading-tight text-navy-900 tabular sm:text-base">{formatMMK(priceOf(i))}</div>
               </button>
             );
           })}
@@ -179,56 +234,19 @@ export function PosPage() {
         {filtered.length > MAX_LIST && <p className="text-center text-xs text-slate-500">+{filtered.length - MAX_LIST} … {t('common.search')}</p>}
       </div>
 
-      {/* Cart */}
-      <Card className="h-fit lg:sticky lg:top-0" title={<span className="flex items-center gap-2"><ShoppingBag className="h-5 w-5 text-gold-600" />{t('pos.cart')} ({cartItems.length})</span>}
-        actions={cartItems.length > 0 && <Button variant="ghost" size="sm" onClick={reset}><Trash2 className="h-4 w-4" />{t('pos.clear')}</Button>}>
-        <div className="divide-y divide-slate-100">
-          {cartItems.length === 0 && <p className="p-6 text-center text-sm text-slate-500">{t('pos.emptyCart')}</p>}
-          {cartItems.map((i) => (
-            <div key={i.id} className="flex items-start gap-2 px-4 py-2">
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold"><span className="text-navy-700">{i.code}</span> · {i.name}</div>
-                <div className="text-xs text-slate-500">{catName(catById.get(i.category_id))} · {formatKPY(totalWeightOf(i))}{i.labour_fee ? ` · ${t('item.labour')} ${formatMMK(i.labour_fee)}` : ''}</div>
-              </div>
-              <div className="text-right text-sm font-semibold tabular">{formatMMK(priceOf(i))}</div>
-              <button onClick={() => setCart((c) => c.filter((x) => x !== i.id))} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove"><X className="h-4 w-4" /></button>
-            </div>
-          ))}
+      <div className={clsx('lg:static lg:z-auto lg:block lg:overflow-visible lg:bg-transparent lg:p-0', cartOpen ? 'fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-slate-50 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'hidden')}>
+        <div className="mb-2 flex justify-end lg:hidden">
+          <button type="button" onClick={() => setCartOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-200" aria-label={t('common.close')}><X className="h-5 w-5" /></button>
         </div>
+        {cartCard}
+      </div>
 
-        <div className="space-y-3 border-t border-slate-100 p-4">
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t('pos.customerName')}><Input value={customer.name} onChange={(e) => setCustomer({ ...customer, name: e.target.value })} /></Field>
-            <Field label={t('pos.customerPhone')}><Input inputMode="tel" value={customer.phone} onChange={(e) => setCustomer({ ...customer, phone: e.target.value })} /></Field>
-          </div>
-          <Field label={t('pos.customerAddress')}><Input value={customer.address} onChange={(e) => setCustomer({ ...customer, address: e.target.value })} /></Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t('pos.discount')}><NumberInput value={discount} onChange={setDiscount} /></Field>
-            <Field label={t('pos.payment')}>
-              <Select value={payment} onChange={(e) => setPayment(e.target.value as PaymentMethod)}>
-                {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{t(`payment.${m}`)}</option>)}
-              </Select>
-            </Field>
-          </div>
-          <Field label={t('common.note')}><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-
-          <dl className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
-            <Row label={t('pos.subtotal')} value={formatMMK(subtotal)} />
-            {disc > 0 && <Row label={t('pos.discount')} value={`− ${formatMMK(disc)}`} />}
-            {taxPct > 0 && <Row label={`${t('pos.tax')} (${taxPct}%)`} value={formatMMK(tax)} />}
-            <div className="flex items-center justify-between border-t border-slate-200 pt-2">
-              <dt className="font-semibold">{t('pos.grandTotal')}</dt>
-              <dd className="text-xl font-bold text-navy-900 tabular">{formatMMK(total)}</dd>
-            </div>
-          </dl>
-          {(discount ?? 0) > subtotal && <p className="text-xs text-red-600">{t('errors.BAD_DISCOUNT')}</p>}
-          <Button variant="gold" size="lg" className="w-full" disabled={!cartItems.length || goldPrice == null || (discount ?? 0) > subtotal}
-            onClick={() => setConfirming(true)}>
-            {t('pos.checkout')}
-          </Button>
-          {goldPrice == null && <p className="text-xs text-red-600">{t('errors.NO_GOLD_PRICE')}</p>}
-        </div>
-      </Card>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-3 pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+        <button type="button" onClick={() => setCartOpen(true)} className="flex w-full items-center justify-between gap-3 rounded-xl bg-navy-800 px-4 py-3 text-left text-white">
+          <span className="flex min-w-0 items-center gap-2 font-semibold"><ShoppingBag className="h-5 w-5 shrink-0 text-gold-300" /><span className="truncate">{t('pos.cart')} ({cartItems.length})</span></span>
+          <span className="shrink-0 font-bold text-gold-300 tabular">{formatMMK(total)}</span>
+        </button>
+      </div>
 
       <Modal open={confirming} onClose={() => setConfirming(false)} title={t('pos.checkout')} size="sm"
         footer={<>
@@ -246,7 +264,7 @@ export function PosPage() {
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={clsx('rounded-full px-3 py-1 text-sm font-medium transition-colors',
+    <button onClick={onClick} className={clsx('max-w-full rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
       active ? 'bg-navy-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100')}>
       {children}
     </button>
@@ -255,9 +273,9 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between">
+    <div className="flex items-baseline justify-between gap-3">
       <dt className="text-slate-600">{label}</dt>
-      <dd className="tabular">{value}</dd>
+      <dd className="m-0 text-right tabular">{value}</dd>
     </div>
   );
 }

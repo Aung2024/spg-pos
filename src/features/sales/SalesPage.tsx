@@ -63,13 +63,34 @@ export function SalesPage() {
       <PageHeader title={t('sales.title')}>
         <DateRange value={range} onChange={setRange} />
       </PageHeader>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Input className="max-w-xs" placeholder={`${t('common.search')}…`} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <Input className="max-w-none sm:max-w-xs" placeholder={`${t('common.search')}…`} value={search} onChange={(e) => setSearch(e.target.value)} />
         <span className="text-sm text-slate-600">{t('sales.count', { count: completed.length })} · <b className="tabular">{formatMMK(total)}</b></span>
       </div>
       <Card>
         {sales.isLoading ? <Loading /> : sales.error ? <ErrorBox error={sales.error} /> : rows.length === 0 ? <Empty /> : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-slate-100 lg:hidden">
+            {rows.map((s) => (
+              <li key={s.id}>
+                <button type="button" onClick={() => setOpenId(s.id)} className="w-full p-3 text-left hover:bg-gold-50">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-navy-700">{s.voucher_no}</div>
+                      <div className="text-xs text-slate-500">{formatDateTime(s.created_at)}</div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="font-semibold tabular">{formatMMK(s.total)}</div>
+                      {s.status === 'void' ? <Badge color="red">{t('sales.voided')}</Badge> : <Badge color="green">{t('sales.completed')}</Badge>}
+                    </div>
+                  </div>
+                  <div className="mt-1 break-words text-sm">{s.customer_name || '—'}{s.customer_phone ? ` · ${s.customer_phone}` : ''}</div>
+                  <div className="break-words text-xs text-slate-500">{(s.sale_items ?? []).map((i) => i.code).join(', ')}{s.seller?.full_name ? ` · ${s.seller.full_name}` : ''}</div>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                 <tr>
@@ -97,6 +118,7 @@ export function SalesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

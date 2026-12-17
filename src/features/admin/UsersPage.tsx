@@ -58,7 +58,34 @@ export function UsersPage() {
       <p className="mb-3 text-xs text-slate-500">{t('users.functionHelp')}</p>
       <Card>
         {profiles.isLoading ? <Loading /> : profiles.error ? <ErrorBox error={profiles.error} /> : (
-          <table className="w-full text-sm">
+          <>
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {(profiles.data ?? []).map((p) => (
+              <li key={p.id} className="space-y-2 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="break-words font-medium">{p.full_name} {p.id === me?.id && <span className="text-xs text-slate-400">({t('users.you')})</span>}</div>
+                    <div className="text-sm text-slate-500">{p.username}</div>
+                  </div>
+                  {p.active ? <Badge color="green">{t('common.active')}</Badge> : <Badge color="gray">{t('common.inactive')}</Badge>}
+                </div>
+                <Select value={p.role} onChange={(e) => setRole.mutate({ id: p.id, role: e.target.value as Role })}>
+                  {ROLES.map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
+                </Select>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setPwFor(p)}><KeyRound className="h-4 w-4" />{t('users.resetPassword')}</Button>
+                  {p.id !== me?.id && (
+                    <Button variant={p.active ? 'ghost' : 'secondary'} size="sm" loading={setActive.isPending && setActive.variables?.id === p.id}
+                      onClick={() => setActive.mutate({ id: p.id, active: !p.active })}>
+                      {p.active ? t('users.deactivate') : t('users.activate')}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[40rem] text-sm">
             <thead className="bg-slate-50 text-left text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-2">{t('users.fullName')}</th>
@@ -92,6 +119,8 @@ export function UsersPage() {
               ))}
             </tbody>
           </table>
+          </div>
+          </>
         )}
       </Card>
       <CreateUserDialog open={createOpen} onClose={() => setCreateOpen(false)} onCreated={refresh} />

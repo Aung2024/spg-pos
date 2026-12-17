@@ -53,19 +53,19 @@ export function InventoryPage() {
         {isAdmin && <Button onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="h-4 w-4" />{t('inventory.addItem')}</Button>}
       </PageHeader>
 
-      <div className="mb-3 flex flex-wrap gap-1 border-b border-slate-200">
+      <div className="mb-3 flex gap-1 overflow-x-auto border-b border-slate-200 sm:flex-wrap">
         {[{ id: 'all' as const, label: t('common.all') }, ...(cats.data ?? []).map((c) => ({ id: c.id, label: catName(c) }))].map((tab) => (
           <button key={tab.id} onClick={() => setCatId(tab.id)}
-            className={clsx('-mb-px border-b-2 px-3 py-2 text-sm font-medium',
+            className={clsx('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium',
               catId === tab.id ? 'border-gold-500 text-navy-800' : 'border-transparent text-slate-500 hover:text-slate-700')}>
             {tab.label} <span className="text-xs text-slate-400">{countIn(tab.id)}</span>
           </button>
         ))}
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Input className="max-w-xs" placeholder={t('inventory.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Select className="w-auto" value={status} onChange={(e) => setStatus(e.target.value as ItemStatus | 'all')}>
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <Input className="max-w-none sm:max-w-xs" placeholder={t('inventory.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Select className="sm:!w-auto" value={status} onChange={(e) => setStatus(e.target.value as ItemStatus | 'all')}>
           <option value="all">{t('common.all')}</option>
           {(['in_stock', 'sold', 'removed'] as const).map((s) => <option key={s} value={s}>{t(`item.status.${s}`)}</option>)}
         </Select>
@@ -76,7 +76,40 @@ export function InventoryPage() {
 
       <Card>
         {rows.length === 0 ? <Empty /> : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-slate-100 lg:hidden">
+            {rows.map((i) => {
+              const w = weightOf(i);
+              return (
+                <li key={i.id} className="space-y-2 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-navy-700">{i.code}</div>
+                      <div className="break-words text-sm">{i.name || '—'}</div>
+                      <div className="text-xs text-slate-500">{catName(catById.get(i.category_id))}</div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="font-semibold tabular">{formatMMK(priceOf(i))}</div>
+                      <Badge color={statusColor[i.status]}>{t(`item.status.${i.status}`)}</Badge>
+                    </div>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-slate-700">
+                    <div className="min-w-0"><dt className="text-slate-400">{t('item.purity')}</dt><dd className="m-0">{formatNumber(i.purity)}</dd></div>
+                    <div className="min-w-0"><dt className="text-slate-400">{t('item.weight')}</dt><dd className="m-0 break-words">{formatKPY(w)} · {formatGrams(w * gpk)}</dd></div>
+                    <div className="min-w-0"><dt className="text-slate-400">{t('item.wastage')}</dt><dd className="m-0 break-words">{formatKPY(wastageKyat(i))}</dd></div>
+                    <div className="min-w-0"><dt className="text-slate-400">{t('item.totalWeight')}</dt><dd className="m-0 break-words">{formatKPY(totalWeightOf(i))}</dd></div>
+                    <div className="col-span-2 min-w-0"><dt className="text-slate-400">{t('item.labour')}</dt><dd className="m-0">{i.labour_fee ? formatMMK(i.labour_fee, false) : '—'}</dd></div>
+                  </dl>
+                  {isAdmin && (
+                    <Button variant="secondary" size="sm" className="w-full" onClick={() => { setEditing(i); setFormOpen(true); }}>
+                      <Pencil className="h-4 w-4" />{t('common.edit')}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500">
                 <tr>
@@ -119,6 +152,7 @@ export function InventoryPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

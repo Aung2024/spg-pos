@@ -165,11 +165,11 @@ export function ItemFormDialog({ open, onClose, item, defaultCategoryId }: {
         <Field label={t('item.notes')}><Textarea value={f.notes} onChange={(e) => set('notes')(e.target.value)} rows={2} /></Field>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gold-50 p-3 ring-1 ring-gold-300">
-          <div className="text-sm text-slate-700">
-            {t('item.totalWeight')}: <b>{formatKPY(totalWeightOf(payload))}</b>
+          <div className="min-w-0 text-sm text-slate-700">
+            {t('item.totalWeight')}: <b className="break-words">{formatKPY(totalWeightOf(payload))}</b>
             <div className="text-xs text-slate-500">{t('item.pricePreview')} ({formatMMK(goldPrice)})</div>
           </div>
-          <div className="text-2xl font-bold text-navy-900 tabular">{formatMMK(weight > 0 ? priceOf(payload) : null)}</div>
+          <div className="text-xl font-bold text-navy-900 tabular sm:text-2xl">{formatMMK(weight > 0 ? priceOf(payload) : null)}</div>
         </div>
         <button type="submit" hidden />
       </form>

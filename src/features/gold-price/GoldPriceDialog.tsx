@@ -86,9 +86,9 @@ export function GoldPriceDialog({ open, onClose }: { open: boolean; onClose: () 
           {history.isLoading ? <Spinner /> : (
             <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 text-sm">
               {(history.data ?? []).map((g) => (
-                <li key={g.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span className="font-semibold tabular">{formatMMK(g.price_per_kyat)}</span>
-                  <span className="text-right text-xs text-slate-500">
+                <li key={g.id} className="flex flex-col gap-0.5 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <span className="shrink-0 font-semibold tabular">{formatMMK(g.price_per_kyat)}</span>
+                  <span className="min-w-0 text-xs text-slate-500 sm:text-right">
                     {formatDateTime(g.created_at)}{g.setter?.full_name ? ` · ${g.setter.full_name}` : ''}{g.note ? ` · ${g.note}` : ''}
                   </span>
                 </li>

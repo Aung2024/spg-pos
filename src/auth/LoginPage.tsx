@@ -32,7 +32,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-full items-center justify-center overflow-hidden bg-navy-900 p-4">
+    <div className="relative h-full min-h-0 overflow-hidden bg-navy-900">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-[0.35]"
@@ -50,14 +50,16 @@ export function LoginPage() {
         }}
       />
 
-      <div className="relative w-full max-w-md">
+      <div className="relative h-full overflow-y-auto">
+      <div className="flex min-h-full items-center justify-center">
+      <div className="mx-auto w-full max-w-md px-4 py-8 sm:py-10">
         <div className="mb-8 flex flex-col items-center text-center">
-          <img src="/logo.png" alt="" className="h-36 w-auto drop-shadow-[0_12px_40px_rgba(240,207,115,0.25)] sm:h-44" />
+          <img src="/logo.png" alt="" className="h-28 w-auto drop-shadow-[0_12px_40px_rgba(240,207,115,0.25)] sm:h-44" />
           <h1 className="mt-4 text-2xl font-bold tracking-wide text-gold-300 sm:text-3xl">{t('app.name')}</h1>
           <p className="mt-1 text-sm text-navy-100/80">{t('login.tagline')}</p>
         </div>
 
-        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-white/10 bg-white/95 p-6 shadow-2xl backdrop-blur">
+        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-white/10 bg-white/95 p-4 shadow-2xl backdrop-blur sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-navy-900">{t('login.title')}</h2>
             <LanguageToggle />
@@ -82,6 +84,8 @@ export function LoginPage() {
             {t('login.submit')}
           </Button>
         </form>
+      </div>
+      </div>
       </div>
     </div>
   );

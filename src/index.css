@@ -20,17 +20,19 @@
 }
 
 html, body, #root { height: 100%; }
+#root { height: 100dvh; overflow: hidden; }
 body { @apply bg-slate-50 text-slate-900 antialiased; line-height: 1.6; }
 /* Myanmar script needs extra line height so stacked marks are not clipped. */
 :lang(my) body { line-height: 1.8; }
 input, select, textarea, button { font: inherit; }
+dd { margin: 0; }
 .tabular { font-variant-numeric: tabular-nums; }
 
 /* ---------- Printing: only the voucher (rendered into #print-root by <PrintPortal>) ---------- */
 #print-root { display: none; }
 @media print {
   @page { size: A5 portrait; margin: 6mm; }
-  html, body { background: #fff !important; height: auto; }
+  html, body, #root { background: #fff !important; height: auto; overflow: visible; }
   #root { display: none !important; }
   #print-root { display: block; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

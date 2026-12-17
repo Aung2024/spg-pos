@@ -72,9 +72,9 @@ export function DashboardPage() {
 
 function Stat({ label, value, sub, accent }: { label: string; value: ReactNode; sub?: string; accent?: boolean }) {
   return (
-    <div className={accent ? 'rounded-xl bg-navy-800 p-4 text-white shadow-sm' : 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm'}>
+    <div className={accent ? 'min-w-0 rounded-xl bg-navy-800 p-3 text-white shadow-sm sm:p-4' : 'min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4'}>
       <div className={accent ? 'text-xs text-navy-100' : 'text-xs text-slate-500'}>{label}</div>
-      <div className={accent ? 'mt-1 text-xl font-bold text-gold-300 tabular' : 'mt-1 text-xl font-bold text-navy-900 tabular'}>{value}</div>
+      <div className={accent ? 'mt-1 break-words text-lg font-bold leading-tight text-gold-300 tabular sm:text-xl' : 'mt-1 break-words text-lg font-bold leading-tight text-navy-900 tabular sm:text-xl'}>{value}</div>
       {sub && <div className={accent ? 'text-xs text-navy-200' : 'text-xs text-slate-500'}>{sub}</div>}
     </div>
   );
@@ -87,12 +87,14 @@ function Bars({ rows, color = 'bg-gold-500' }: { rows: { label: string; value: n
   return (
     <ul className="space-y-2 p-4 text-sm">
       {rows.map((r) => (
-        <li key={r.label} className="grid grid-cols-[minmax(6rem,9rem)_1fr_auto] items-center gap-3">
-          <span className="truncate text-slate-600">{r.label}</span>
-          <div className="h-3 rounded-full bg-slate-100"><div className={`h-3 rounded-full ${color}`} style={{ width: `${(r.value / max) * 100}%` }} /></div>
-          <span className="whitespace-nowrap text-right font-semibold tabular">
-            {formatMMK(r.value)}{r.note && <span className="ml-1 text-xs font-normal text-slate-400">({r.note})</span>}
-          </span>
+        <li key={r.label} className="space-y-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 truncate text-slate-600">{r.label}</span>
+            <span className="shrink-0 text-right font-semibold tabular">
+              {formatMMK(r.value)}{r.note && <span className="ml-1 text-xs font-normal text-slate-400">({r.note})</span>}
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-slate-100"><div className={`h-2 rounded-full ${color}`} style={{ width: `${(r.value / max) * 100}%` }} /></div>
         </li>
       ))}
     </ul>

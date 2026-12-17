@@ -68,8 +68,8 @@ export function ExpensesPage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center gap-3">
-            <Select className="w-auto" value={catFilter} onChange={(e) => setCatFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Select className="sm:!w-auto" value={catFilter} onChange={(e) => setCatFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
               <option value="all">{t('common.all')}</option>
               {(cats.data ?? []).map((c) => <option key={c.id} value={c.id}>{catName(c)}</option>)}
             </Select>
@@ -77,7 +77,27 @@ export function ExpensesPage() {
           </div>
           <Card>
             {expenses.isLoading ? <Loading /> : expenses.error ? <ErrorBox error={expenses.error} /> : rows.length === 0 ? <Empty /> : (
-              <div className="overflow-x-auto">
+              <>
+              <ul className="divide-y divide-slate-100 lg:hidden">
+                {rows.map((e) => (
+                  <li key={e.id} className="space-y-2 p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-medium">{catName(catById.get(e.category_id))}</div>
+                        <div className="text-xs text-slate-500">{formatDate(e.expense_date)} · {e.creator?.full_name}</div>
+                      </div>
+                      <div className="shrink-0 font-semibold tabular">{formatMMK(e.amount)}</div>
+                    </div>
+                    {e.description && <p className="break-words text-sm text-slate-600">{e.description}</p>}
+                    <div className="flex flex-wrap gap-1">
+                      {e.receipt_path && <Button variant="ghost" size="sm" onClick={() => void openReceipt(e.receipt_path!)} title={t('expenses.viewReceipt')}><Paperclip className="h-4 w-4" />{t('expenses.viewReceipt')}</Button>}
+                      {canEdit(e) && <Button variant="ghost" size="sm" onClick={() => { setEditing(e); setFormOpen(true); }} title={t('common.edit')}><Pencil className="h-4 w-4" />{t('common.edit')}</Button>}
+                      {hasRole('admin') && <Button variant="ghost" size="sm" onClick={() => window.confirm(t('expenses.deleteConfirm')) && del.mutate(e)} title={t('common.delete')}><Trash2 className="h-4 w-4 text-red-500" />{t('common.delete')}</Button>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto lg:block">
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 text-left text-xs text-slate-500">
                     <tr>
@@ -107,6 +127,7 @@ export function ExpensesPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </Card>
         </div>
@@ -116,7 +137,7 @@ export function ExpensesPage() {
             {byCat.length === 0 && <li className="text-slate-500">{t('common.empty')}</li>}
             {byCat.map(([id, v]) => (
               <li key={id}>
-                <div className="flex justify-between"><span>{catName(catById.get(id))}</span><span className="font-semibold tabular">{formatMMK(v)}</span></div>
+                <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 break-words">{catName(catById.get(id))}</span><span className="shrink-0 font-semibold tabular">{formatMMK(v)}</span></div>
                 <div className="mt-1 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 rounded-full bg-gold-500" style={{ width: `${(v / grand) * 100}%` }} /></div>
               </li>
             ))}
@@ -183,7 +204,7 @@ function ExpenseFormDialog({ open, onClose, expense }: { open: boolean; onClose:
         <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!valid}>{t('common.save')}</Button>
       </>}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(); }}>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
           <Field label={t('common.date')}><Input type="date" value={date} max={yangonToday()} onChange={(e) => setDate(e.target.value)} required /></Field>
           <Field label={t('expenses.amount')}><NumberInput autoFocus value={amount} onChange={setAmount} /></Field>
         </div>
