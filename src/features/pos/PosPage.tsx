@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Camera, Maximize2, Plus, ScanLine, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -8,9 +8,9 @@ import { Button, Card, ErrorBox, Field, Input, Loading, Modal, NumberInput, Sele
 import { qk, useCategories, useGoldPrice, useItems, usePricing, useSettings } from '@/hooks/data';
 import { errorMessage } from '@/lib/errors';
 import { catName, formatKPY, formatMMK } from '@/lib/format';
-import { excelRound, withCartLabour } from '@/lib/pricing';
+import { excelRound, governmentGoldAmount, voucherLabour } from '@/lib/pricing';
 import { isDemo } from '@/demo/mode';
-import { demoCreateSale } from '@/demo/store';
+import { demoCreateSale, demoReserveVoucher } from '@/demo/store';
 import { supabase } from '@/lib/supabase';
 import { PAYMENT_METHODS, type Item, type PaymentMethod, type Sale } from '@/lib/types';
 import { fetchSale } from '@/features/sales/api';
@@ -40,7 +40,19 @@ export function PosPage() {
   const [cart, setCart] = useState<string[]>([]);
   const [customer, setCustomer] = useState({ name: '', phone: '', address: '' });
   const [discount, setDiscount] = useState<number | null>(null);
-  const [labourText, setLabourText] = useState<string | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const voucher = useQuery({
+    queryKey: ['voucher-number', profile?.id, draftId],
+    enabled: !!draftId && cart.length > 0,
+    staleTime: Infinity,
+    gcTime: 0,
+    queryFn: async () => {
+      if (isDemo()) return demoReserveVoucher();
+      const { data, error } = await supabase.rpc('reserve_voucher_number', { p_draft_id: draftId });
+      if (error || !data) throw new Error(t('pos.reserveError'));
+      return data as string;
+    },
+  });
   const [payment, setPayment] = useState<PaymentMethod>('cash');
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -76,25 +88,28 @@ export function PosPage() {
     prevGold.current = { governmentPrice, goldPrice };
   }, [governmentPrice, goldPrice, cart.length, t, toast]);
 
-  const selected = cart.map((id) => byId.get(id)).filter((x): x is Item => !!x);
-  const defaultLabour = selected.reduce((sum, item) => sum + item.labour_fee, 0);
-  const labour = labourText && selected.length ? Number(labourText) : defaultLabour;
-  const cartItems = withCartLabour(selected, labour);
-  useEffect(() => {
-    if (!cart.length) setLabourText(null);
-  }, [cart.length]);
-  const subtotal = cartItems.reduce((s, i) => s + (priceOf(i) ?? 0), 0);
+  const cartItems = cart.map((id) => byId.get(id)).filter((x): x is Item => !!x);
+  const voucherNo = cartItems.length ? voucher.data ?? null : null;
+  const lines = cartItems.map((item) => ({
+    ...item, item_id: item.id, category_my: catById.get(item.category_id)?.name_my ?? '',
+    total_weight_kyat: totalWeightOf(item),
+    government_gold_amount: governmentGoldAmount(item, governmentPrice, gpk),
+    line_price: priceOf(item),
+  }));
+  const labour = voucherLabour(lines);
+  const subtotal = lines.reduce((sum, line) => sum + (line.line_price ?? 0), 0);
   const disc = Math.min(Math.max(Math.round(discount ?? 0), 0), subtotal);
   const taxPct = Number(settings.data?.tax_percent ?? 0);
   const tax = excelRound(((subtotal - disc) * taxPct) / 100);
   const total = subtotal - disc + tax;
-  const canCheckout = ready && government.isSuccess && governmentPrice != null && cartItems.length > 0 && goldPrice != null && (discount ?? 0) <= subtotal && Number.isSafeInteger(total);
+  const canCheckout = !!voucherNo && ready && government.isSuccess && governmentPrice != null && cartItems.length > 0 && goldPrice != null && (discount ?? 0) <= subtotal && Number.isSafeInteger(total);
 
   function add(item: Item) {
     if (cart.includes(item.id)) {
       toast(t('pos.alreadyInCart', { code: item.code }), 'info');
       return;
     }
+    if (!cart.length) setDraftId(crypto.randomUUID());
     setCart((c) => c.includes(item.id) ? c : [...c, item.id]);
   }
 
@@ -127,7 +142,7 @@ export function PosPage() {
     setCart([]);
     setCustomer({ name: '', phone: '', address: '' });
     setDiscount(null);
-    setLabourText(null);
+    setDraftId(null);
     setPayment('cash');
     setNote('');
     setQuery('');
@@ -136,11 +151,10 @@ export function PosPage() {
 
   const checkout = useMutation({
     mutationFn: async () => {
-      const labourFees = labour === defaultLabour ? undefined
-        : Object.fromEntries(cartItems.map((item) => [item.id, item.labour_fee]));
+      if (!voucherNo || !draftId) throw new Error(t('pos.reserveError'));
       if (isDemo()) {
         return demoCreateSale({
-          labourFees,
+          voucherNo,
           expectedGovernmentPrice: governmentPrice,
           itemIds: cart,
           customer,
@@ -150,8 +164,8 @@ export function PosPage() {
           expectedTotal: total,
         });
       }
-      const { data, error } = await supabase.rpc('create_sale', {
-        p_labour_fees: labourFees,
+      const { data, error } = await supabase.rpc('create_reserved_sale', {
+        p_draft_id: draftId,
         p_expected_government_price: governmentPrice,
         p_item_ids: cart,
         p_customer: customer,
@@ -160,7 +174,6 @@ export function PosPage() {
         p_note: note || null,
         p_expected_total: total,
       });
-      if (error?.code === 'PGRST202' && labourFees) throw new Error(t('pos.labourUpdateRequired'));
       if (error) throw new Error(error.message);
       return fetchSale((data as Sale).id);
     },
@@ -186,14 +199,11 @@ export function PosPage() {
   if (itemsQ.error) return <ErrorBox error={itemsQ.error} onRetry={() => itemsQ.refetch()} />;
 
   const draft: VoucherDraft = {
-    status: 'draft', created_at: new Date().toISOString(), seller: profile,
+    status: 'draft', voucher_no: voucherNo, created_at: new Date().toISOString(), seller: profile,
     customer_name: customer.name, customer_phone: customer.phone, customer_address: customer.address,
     government_price_per_kyat: governmentPrice, grams_per_kyat: Number(gpk),
     total, payment_method: payment, note,
-    sale_items: cartItems.map((item) => ({
-      ...item, item_id: item.id, category_my: catById.get(item.category_id)?.name_my ?? '',
-      total_weight_kyat: totalWeightOf(item),
-    })).sort((a, b) => a.code.localeCompare(b.code)),
+    sale_items: [...lines].sort((a, b) => a.code.localeCompare(b.code)),
   };
   const preview = settings.data && ready && government.isSuccess && <VoucherPrint sale={draft} settings={settings.data} />;
 
@@ -206,7 +216,7 @@ export function PosPage() {
           <div key={i.id} className="flex items-start gap-2 px-4 py-2">
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold"><span className="text-navy-700">{i.code}</span> · <span className="break-words">{i.name}</span></div>
-              <div className="text-xs text-slate-500">{catName(catById.get(i.category_id))} · {formatKPY(totalWeightOf(i))}{i.labour_fee ? ` · ${t('item.labour')} ${formatMMK(i.labour_fee)}` : ''}</div>
+              <div className="text-xs text-slate-500">{catName(catById.get(i.category_id))} · {formatKPY(totalWeightOf(i))}</div>
             </div>
             <div className="shrink-0 text-right text-sm font-semibold tabular">{formatMMK(priceOf(i))}</div>
             <button onClick={() => setCart((c) => c.filter((x) => x !== i.id))} className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove"><X className="h-4 w-4" /></button>
@@ -221,17 +231,9 @@ export function PosPage() {
         </div>
         <Field label={t('pos.customerAddress')}><Input value={customer.address} onChange={(e) => setCustomer({ ...customer, address: e.target.value })} /></Field>
         <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-          <Field label={`${t('item.labour')} (${t('unit.mmk')})`}>
-            <Input aria-label={t('item.labour')} inputMode="numeric" className="tabular"
-              disabled={!selected.length} value={labourText ?? String(defaultLabour)}
-              placeholder={String(defaultLabour)} onFocus={(e) => e.currentTarget.select()}
-              onBlur={() => { if (labourText === '') setLabourText(null); }}
-              onChange={(e) => {
-                const value = e.target.value.replace(/,/g, '');
-                if (/^\d*$/.test(value) && Number.isSafeInteger(Number(value))) {
-                  setLabourText(value ? String(Number(value)) : '');
-                }
-              }} />
+          <Field label={`${t('item.labour')} (G − A) · ${t('unit.mmk')}`}>
+            <Input aria-label={t('item.labour')} readOnly className="bg-slate-50 tabular"
+              value={formatMMK(labour, false)} />
           </Field>
           <Field label={t('pos.discount')}><NumberInput aria-label={t('pos.discount')} value={discount} onChange={setDiscount} /></Field>
         </div>
@@ -258,6 +260,7 @@ export function PosPage() {
           onClick={() => setConfirming(true)}>
           {t('pos.checkout')}
         </Button>
+        {cartItems.length > 0 && voucher.error && <ErrorBox error={voucher.error} onRetry={() => voucher.refetch()} />}
         {pricingError && <ErrorBox error={pricingError} />}
         {ready && (goldPrice == null || governmentPrice == null) && <p className="text-xs text-red-600">
           {government.needsMigration ? t('gold.migrationRequired') : t('errors.NO_GOLD_PRICE')}
@@ -339,6 +342,7 @@ export function PosPage() {
           <Button variant="secondary" onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
           <Button variant="gold" autoFocus disabled={!canCheckout} loading={checkout.isPending} onClick={() => checkout.mutate()}>{t('common.confirm')}</Button>
         </>}>
+        <p className="mb-2 font-semibold tabular">{voucherNo}</p>
         <p>{t('pos.confirmCheckout', { total: formatMMK(total) })}</p>
         <p className="mt-2 text-sm">{t('item.labour')} · {formatMMK(labour)}</p>
         <p className="mt-2 text-sm">{t('gold.G')} · {formatMMK(governmentPrice)}</p>

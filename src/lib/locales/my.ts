@@ -59,9 +59,9 @@ const my: Translation = {
     importWarnings: 'သတိပေးချက်များ', importPriceNote: 'ဖိုင်ထဲမှ ရွှေဈေး: {{price}} (အလိုအလျောက် မပြောင်းပါ — ဆက်တင်များတွင် သတ်မှတ်ပါ)။',
   },
   pos: {
-    labourUpdateRequired: 'ဤအရောင်းကို မှတ်တမ်းတင်ရန် လက်ခဆိုင်ရာ ဒေတာဘေ့စ် အဆင့်မြှင့်တင်မှု လိုအပ်ပါသည်။',
+    reserveError: 'ဘောင်ချာနံပါတ် ရယူ၍မရပါ။ ထပ်မံကြိုးစားပါ။',
     camera: 'ဘားကုဒ်ဖတ်မည်', cameraHint: 'ဘားကုဒ်တစ်ခုလုံးကို ကင်မရာအလယ်တွင် ထားပါ။', cameraError: 'ကင်မရာ ဖွင့်မရပါ။ HTTPS ဖြင့် ကင်မရာအသုံးပြုခွင့်ပေးပါ သို့မဟုတ် ပစ္စည်းကုတ် ရိုက်ထည့်ပါ။',
-    preview: 'ဘောင်ချာ အကြိုကြည့်ရန်', expand: 'ချဲ့ကြည့်မည်', pendingNo: 'ရောင်းချချိန်တွင် သတ်မှတ်မည်',
+    preview: 'ဘောင်ချာ အကြိုကြည့်ရန်', expand: 'ချဲ့ကြည့်မည်',
     title: 'အရောင်း', scanPlaceholder: 'ကုတ်ကို scan ဖတ် သို့မဟုတ် ရိုက်ပြီး Enter နှိပ်ပါ…', cart: 'ရောင်းမည့်ပစ္စည်း', emptyCart: 'ပစ္စည်းကို scan ဖတ်ပါ သို့မဟုတ် နှိပ်ပါ',
     customer: 'ဝယ်သူ', customerName: 'အမည်', customerPhone: 'ဖုန်း', customerAddress: 'လိပ်စာ',
     discount: 'လျှော့ဈေး', tax: 'အခွန်', subtotal: 'ပေါင်း', grandTotal: 'စုစုပေါင်း', payment: 'ငွေပေးချေမှု',
@@ -72,7 +72,7 @@ const my: Translation = {
   payment: { cash: 'ငွေသား', kbzpay: 'KBZPay', wavepay: 'WavePay', ayapay: 'AYA Pay', bank: 'ဘဏ်လွှဲ' },
   sales: {
     breakdown: 'ဆိုင်တွင်း ဈေးနှုန်းအသေးစိတ်',
-    referenceValue: 'G နှုန်းဖြင့် ရွှေတန်ဖိုး', difference: 'ရွှေဈေးကွာခြားချက်',
+    referenceValue: 'G နှုန်းဖြင့် ရွှေတန်ဖိုး', inventoryLabour: 'ပစ္စည်းစာရင်းပါ လက်ခ',
     title: 'ဘောင်ချာများ', voucherNo: 'ဘောင်ချာနံပါတ်', time: 'အချိန်', items: 'ပစ္စည်း', seller: 'ရောင်းသူ', void: 'ပယ်ဖျက်မည်',
     voidReason: 'ပယ်ဖျက်ရသည့် အကြောင်းရင်း', voided: 'ပယ်ဖျက်ပြီး', voidConfirm: 'ဤအရောင်းကို ပယ်ဖျက်မလား? ပစ္စည်းများ လက်ကျန်သို့ ပြန်ရောက်ပါမည်။',
     completed: 'ပြီးစီး', count: 'ဘောင်ချာ {{count}} စောင်', reprint: 'ဘောင်ချာ ပရင့်ထုတ်မည်', goldUsed: 'အသုံးပြုသည့် ရွှေဈေး',

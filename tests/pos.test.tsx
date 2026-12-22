@@ -89,7 +89,7 @@ it('accepts scanners without a suffix and prevents duplicate lines', async () =>
   expect(cart().textContent).toContain('Cart (1)');
 });
 
-it('shows the cart labour fee on previews, printed vouchers and Sales reprints, keeping other details internal', async () => {
+it('shows signed G minus A and the same reserved number on drafts, prints and reprints', async () => {
   const store = getDemoStore();
   store.goldPrices.unshift({ ...store.goldPrices[0], id: 2, rate: 'G', price_per_kyat: 8000000 });
   await act(async () => { await qc.invalidateQueries({ queryKey: ['gold-price'] }); });
@@ -98,23 +98,25 @@ it('shows the cart labour fee on previews, printed vouchers and Sales reprints, 
   scan('N-0001');
   const preview = () => document.querySelectorAll('section')[1].textContent!;
   const print = () => document.getElementById('print-root')!.textContent!;
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  const number = preview().match(/SPG-\d{6}-\d{5,}/)?.[0];
+  expect(number).toBeTruthy();
   const checkVoucher = (text: string) => {
+    expect(text).toContain(number);
     expect(text).toContain('N-0001');
     expect(text).toContain('8,000,000');
     expect(text).toContain('လက်ခ');
-    expect(text).toContain('25,000');
-    expect(text).toContain('1,925,294');
-    for (const internal of ['10,180,000', '1,494,141', '407,153', '1,926,294', '1,000', 'Discount', 'TAX', 'ရွှေဈေးကွာခြားချက်']) {
+    expect(text).toContain('-407,153');
+    expect(text).toContain('1,900,294');
+    for (const internal of ['10,180,000', '1,494,141', '1,901,294', '1,000', 'Discount', 'TAX', 'ရွှေဈေးကွာခြားချက်']) {
       expect(text).not.toContain(internal);
     }
   };
   cart().querySelector('input')!.focus();
   scan('Aye', '');
   const labour = cart().querySelector<HTMLInputElement>('input[aria-label="Labour fee"]')!;
-  expect(labour.value).toBe('0');
-  labour.focus();
-  labour.select();
-  scan('25000', '');
+  expect(labour.readOnly).toBe(true);
+  expect(labour.value).toBe('-407,153');
   cart().querySelector<HTMLInputElement>('input[aria-label="Discount"]')!.focus();
   scan('1000', '');
   expect(preview()).toContain('Aye');
@@ -123,13 +125,14 @@ it('shows the cart labour fee on previews, printed vouchers and Sales reprints, 
   await act(async () => button('Confirm').click());
   expect(store.sales[0]).toMatchObject({
     gold_price_per_kyat: 10180000, government_price_per_kyat: 8000000,
-    total: 1925294, discount: 1000, customer_name: 'Aye',
-    sale_items: [{ labour_fee: 25000, line_price: 1926294 }],
+    voucher_no: number, total: 1900294, discount: 1000, customer_name: 'Aye',
+    sale_items: [{ labour_fee: 0, line_price: 1901294 }],
   });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
   checkVoucher(document.querySelector('[role="dialog"]')!.textContent!);
   checkVoucher(print());
 
+  store.goldPrices[0].price_per_kyat = 14000000;
   await act(async () => root.render(<QueryClientProvider client={qc}><AuthProvider>
     <ToastProvider><SalesPage /></ToastProvider>
   </AuthProvider></QueryClientProvider>));
@@ -140,37 +143,46 @@ it('shows the cart labour fee on previews, printed vouchers and Sales reprints, 
   expect(details.open).toBe(false);
   act(() => details.querySelector('summary')!.click());
   expect(details.open).toBe(true);
-  for (const amount of ['10,180,000', '1,494,141', '407,153', '1,926,294', '1,000']) {
+  for (const amount of ['10,180,000', '1,494,141', '-407,153', '1,901,294', '1,000']) {
     expect(details.textContent).toContain(amount);
   }
   checkVoucher(print());
 });
 
-it('replaces existing labour once, splits it across the cart and clears it for the next sale', () => {
-  const items = getDemoStore().items;
-  const first = items.find((item) => item.code === 'N-0001')!;
-  const second = items.find((item) => item.code === 'N-0002')!;
-  first.labour_fee = 10000;
-  second.labour_fee = 20000;
+it('uses rounded earring values, excludes inventory fees and refreshes the number only for a new cart', async () => {
+  const store = getDemoStore();
+  const earring = store.items.find((i) => i.code === 'E-0001')!;
+  earring.labour_fee = 25000;
+  store.goldPrices.unshift({ ...store.goldPrices[0], id: 2, rate: 'G', price_per_kyat: 12000000 });
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  await act(async () => { await qc.invalidateQueries({ queryKey: ['gold-price'] }); });
+  await settle();
+  const preview = () => document.querySelectorAll('section')[1].textContent!;
+  const number = () => preview().match(/SPG-\d{6}-\d{5,}/)?.[0];
+  expect(number()).toBeUndefined();
   scanField().focus();
-  scan(first.code);
-  scan(second.code);
-  const labour = cart().querySelector<HTMLInputElement>('input[aria-label="Labour fee"]')!;
-  expect(labour.value).toBe('30000');
-  const change = (value: string) => act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(labour, value);
-    labour.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  change('25,000');
-  expect(cart().textContent).toContain('8,333');
-  expect(cart().textContent).toContain('16,667');
-  expect(document.querySelectorAll('section')[1].textContent).toContain('25,000');
-  change('0');
-  expect(cart().textContent).toContain('1,901,294');
-  expect(first.labour_fee).toBe(10000);
+  scan('E-0001');
+  await settle();
+  const first = number();
+  expect(first).toBeTruthy();
+  // G = 1,261,230 and A = 1,069,944. The 25,000 inventory charge is in the selling total only.
+  expect(preview()).toContain('191,286');
+  expect(preview()).toContain('1,094,944');
+  scan('N-0001');
+  await settle();
+  expect(number()).toBe(first);
+  expect(preview()).toContain('531,203');
+  store.goldPrices[0].price_per_kyat = 10180000;
+  await act(async () => { await qc.invalidateQueries({ queryKey: ['gold-price'] }); });
+  await settle();
+  expect(cart().querySelector<HTMLInputElement>('input[aria-label="Labour fee"]')!.value).toBe('0');
+  expect(number()).toBe(first);
   act(() => button('Clear cart').click());
-  scan(first.code);
-  expect(labour.value).toBe('10000');
+  expect(number()).toBeUndefined();
+  scan('E-0001');
+  await settle();
+  expect(number()).toBeTruthy();
+  expect(number()).not.toBe(first);
 });
 
 it('does not silently substitute A when the government price is missing', () => {

@@ -75,21 +75,17 @@ export function governmentGoldAmount(item: PricedFields, rate: number | null, gp
   return itemPrice({ ...item, labour_fee: 0 }, rate, gpk);
 }
 
-/** Allocate a sale-only fee in whole MMK. Preserve the inventory fee proportions,
- * or share evenly when no item has a fee. Cumulative rounding keeps the sum exact. */
-export function withCartLabour<T extends { labour_fee: number }>(items: T[], fee: number): T[] {
-  const original = items.reduce((sum, item) => sum + item.labour_fee, 0);
-  if (fee === original || !items.length) return items;
-  const denominator = BigInt(original || items.length);
-  let weight = 0n;
-  let allocated = 0;
-  return items.map((item) => {
-    weight += BigInt(original ? item.labour_fee : 1);
-    const cumulative = Number((BigInt(fee) * weight + denominator / 2n) / denominator);
-    const labour_fee = cumulative - allocated;
-    allocated = cumulative;
-    return { ...item, labour_fee };
-  });
+// The stored line price includes the item's inventory fee. Subtract it to
+// compare the same gold weight at G and A, each already rounded to whole MMK.
+export function voucherLabour(lines: readonly {
+  government_gold_amount: number | null; line_price: number | null; labour_fee: number;
+}[]): number | null {
+  let amount = 0;
+  for (const line of lines) {
+    if (line.government_gold_amount == null || line.line_price == null) return null;
+    amount += line.government_gold_amount - (line.line_price - line.labour_fee);
+  }
+  return amount;
 }
 
 /** Split a kyat amount into ကျပ် / ပဲ / ရွေး (yway rounded to 2 decimals). */

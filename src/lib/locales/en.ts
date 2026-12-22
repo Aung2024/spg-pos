@@ -57,9 +57,9 @@ const en = {
     importWarnings: 'Warnings', importPriceNote: 'Workbook gold price: {{price}} (not applied — set it in Settings).',
   },
   pos: {
-    labourUpdateRequired: 'The database needs the labour fee update before this sale can be saved.',
+    reserveError: 'Could not reserve a voucher number. Please retry.',
     camera: 'Scan barcode', cameraHint: 'Center the entire barcode in the frame.', cameraError: 'Camera unavailable. Allow camera access on an HTTPS connection or enter the item code.',
-    preview: 'Voucher preview', expand: 'Enlarge', pendingNo: 'Assigned at checkout',
+    preview: 'Voucher preview', expand: 'Enlarge',
     title: 'Point of Sale', scanPlaceholder: 'Scan or type item code, press Enter…', cart: 'Cart', emptyCart: 'Scan or tap an item to add it',
     customer: 'Customer', customerName: 'Name', customerPhone: 'Phone', customerAddress: 'Address',
     discount: 'Discount', tax: 'Tax', subtotal: 'Subtotal', grandTotal: 'Total', payment: 'Payment',
@@ -70,7 +70,7 @@ const en = {
   payment: { cash: 'Cash', kbzpay: 'KBZPay', wavepay: 'WavePay', ayapay: 'AYA Pay', bank: 'Bank transfer' },
   sales: {
     breakdown: 'Internal price breakdown',
-    referenceValue: 'Gold value at G', difference: 'Gold price difference',
+    referenceValue: 'Gold value at G', inventoryLabour: 'Inventory labour fee',
     title: 'Sales', voucherNo: 'Voucher no.', time: 'Time', items: 'Items', seller: 'Seller', void: 'Void sale',
     voidReason: 'Reason for voiding', voided: 'Voided', voidConfirm: 'Void this sale? Its items go back into stock.',
     completed: 'Completed', count: '{{count}} sales', reprint: 'Print voucher', goldUsed: 'Gold price used',

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { formatMMK } from '@/lib/format';
+import { voucherLabour } from '@/lib/pricing';
 import type { Sale } from '@/lib/types';
 
 /** Staff-only summary of the saved prices, outside the customer voucher and print portal. */
@@ -21,9 +22,9 @@ export function SaleBreakdown({ sale }: { sale: Sale }) {
               <dl>
                 {reference != null && <>
                   <Amount label={t('sales.referenceValue')} value={reference} />
-                  <Amount label={t('sales.difference')} value={line.line_price - line.labour_fee - reference} />
+                  <Amount label={t('item.labour') + ' (G − A)'} value={voucherLabour([line])} />
                 </>}
-                <Amount label={t('item.labour')} value={line.labour_fee} />
+                <Amount label={t('sales.inventoryLabour')} value={line.labour_fee} />
                 <Amount label={t('voucher.amount')} value={line.line_price} />
               </dl>
             </div>

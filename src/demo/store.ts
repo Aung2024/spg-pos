@@ -158,9 +158,15 @@ export function demoCurrentGold(rate: GoldRate = 'A'): number {
   return getDemoStore().goldPrices.find((g) => g.rate === rate)?.price_per_kyat ?? 0;
 }
 
+export function demoReserveVoucher(): string {
+  const s = getDemoStore();
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Yangon' }).format(new Date());
+  return `SPG-${date.replace(/-/g, '').slice(2)}-${String(s.voucherSeq++).padStart(5, '0')}`;
+}
+
 export function demoCreateSale(input: {
   itemIds: string[];
-  labourFees?: Record<string, number>;
+  voucherNo: string;
   customer: { name: string; phone: string; address: string };
   discount: number;
   payment: Sale['payment_method'];
@@ -175,9 +181,8 @@ export function demoCreateSale(input: {
   if (government !== input.expectedGovernmentPrice) throw new Error('PRICE_CHANGED');
   const gpk = Number(s.settings.grams_per_kyat);
   const taxPct = Number(s.settings.tax_percent);
-  const stock = s.items.filter((i) => input.itemIds.includes(i.id) && i.status === 'in_stock');
-  if (stock.length !== input.itemIds.length) throw new Error('ITEM_NOT_AVAILABLE');
-  const items = stock.map((i) => ({ ...i, labour_fee: input.labourFees?.[i.id] ?? i.labour_fee }));
+  const items = s.items.filter((i) => input.itemIds.includes(i.id) && i.status === 'in_stock');
+  if (items.length !== input.itemIds.length) throw new Error('ITEM_NOT_AVAILABLE');
 
   const subtotal = items.reduce((sum, i) => sum + (itemPrice(i, gold, gpk) ?? 0), 0);
   const discount = Math.min(Math.max(input.discount, 0), subtotal);
@@ -185,9 +190,7 @@ export function demoCreateSale(input: {
   const total = subtotal - discount + tax;
   if (input.expectedTotal !== total) throw new Error('PRICE_CHANGED');
 
-  const today = new Date();
-  const yymmdd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Yangon' }).format(today).replace(/-/g, '').slice(2);
-  const voucher_no = `SPG-${yymmdd}-${String(s.voucherSeq++).padStart(5, '0')}`;
+  const voucher_no = input.voucherNo;
   const id = `demo-sale-${Date.now()}`;
   const sale_items: SaleItem[] = items.map((i, idx) => {
     const cat = s.categories.find((c) => c.id === i.category_id)!;
@@ -239,7 +242,7 @@ export function demoCreateSale(input: {
     sale_items,
   };
 
-  for (const i of stock) i.status = 'sold';
+  for (const i of items) i.status = 'sold';
   s.sales.unshift(sale);
   return sale;
 }

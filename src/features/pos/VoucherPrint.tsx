@@ -1,13 +1,14 @@
 import { clsx } from 'clsx';
 import i18n from '@/lib/i18n';
 import { formatDateTime, formatGrams, formatKPY, formatMMK, formatNumber } from '@/lib/format';
-import { wastageKyat, weightKyat } from '@/lib/pricing';
+import { voucherLabour, wastageKyat, weightKyat } from '@/lib/pricing';
 import type { Sale, SaleItem, Settings } from '@/lib/types';
 
 export type VoucherDraft = Pick<Sale, 'customer_name' | 'customer_phone' | 'customer_address' | 'seller'
   | 'created_at' | 'government_price_per_kyat' | 'grams_per_kyat' | 'total' | 'payment_method' | 'note'> & {
   status: 'draft';
-  sale_items: Omit<SaleItem, 'id' | 'sale_id' | 'category_en' | 'government_gold_amount' | 'line_price'>[];
+  voucher_no: string | null;
+  sale_items: (Omit<SaleItem, 'id' | 'sale_id' | 'category_en' | 'line_price'> & { line_price: number | null })[];
 };
 
 /**
@@ -20,7 +21,7 @@ export function VoucherPrint({ sale, settings, className }: { sale: Sale | Vouch
   const mmk = (v: number | null) => formatMMK(v, false);
   const gpk = Number(sale.grams_per_kyat);
   const items = sale.sale_items ?? [];
-  const labour = items.reduce((sum, line) => sum + line.labour_fee, 0);
+  const labour = voucherLabour(items);
 
   return (
     <div lang="my" className={clsx('relative mx-auto w-full max-w-[148mm] overflow-hidden bg-white text-[11px] leading-relaxed text-slate-900', className)}>
@@ -52,7 +53,7 @@ export function VoucherPrint({ sale, settings, className }: { sale: Sale | Vouch
           <InfoRow label={t('voucher.name')} value={sale.customer_name} />
           <InfoRow label={t('voucher.date')} value={formatDateTime(sale.created_at)} />
           <InfoRow label={t('voucher.address')} value={sale.customer_address} />
-          <InfoRow label={t('voucher.no')} value={draft ? t('pos.pendingNo') : sale.voucher_no} strong />
+          <InfoRow label={t('voucher.no')} value={sale.voucher_no ?? '—'} strong />
           <InfoRow label={t('voucher.phone')} value={sale.customer_phone} />
           <InfoRow label={t('voucher.seller')} value={sale.seller?.full_name} />
         </div>
@@ -97,7 +98,7 @@ export function VoucherPrint({ sale, settings, className }: { sale: Sale | Vouch
 
         <div className="mt-2 flex items-center justify-between px-3 py-1 text-navy-800">
           <span>{t('item.labour')}</span>
-          <span className="font-semibold tabular">{mmk(labour)} {t('unit.mmk')}</span>
+          <span className="font-semibold tabular">{labour == null ? t('gold.noReference') : `${mmk(labour)} ${t('unit.mmk')}`}</span>
         </div>
         <div className="mt-1 flex items-center justify-between gap-3 rounded px-3 py-2 text-white" style={{ backgroundColor: '#1d2f69' }}>
           <span>{t('voucher.payment')} · {t(`payment.${sale.payment_method}`)}</span>
