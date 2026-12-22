@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { BitArray, Code128Reader } from '@zxing/library';
+import { readFileSync } from 'node:fs';
+import { read } from 'xlsx';
+import { parseInventoryWorkbook } from '@/features/inventory/excelParser';
 import { code128BSymbols, code128Pattern, encodeCode128B } from './code128';
 
 function checksum(value: string): number {
@@ -8,6 +12,19 @@ function checksum(value: string): number {
 }
 
 describe('Code 128 set B', () => {
+  it('round-trips every inventory label through the camera decoder', () => {
+    const workbook = read(readFileSync(new URL('../../Ref/SPG Inventory .xlsx', import.meta.url)));
+    const reader = new Code128Reader();
+    const { items } = parseInventoryWorkbook(workbook);
+    expect(items).toHaveLength(221);
+    for (const { code } of items) {
+      const bits = encodeCode128B(code)!;
+      const row = new BitArray(bits.length + 20);
+      for (let i = 0; i < bits.length; i++) if (bits[i] === '1') row.set(i + 10);
+      expect(reader.decodeRow(0, row).getText()).toBe(code);
+    }
+  });
+
   it('uses the standard start, stop, and first symbol', () => {
     expect(code128Pattern(0)).toBe('11011001100');
     expect(code128Pattern(104)).toBe('11010010000');

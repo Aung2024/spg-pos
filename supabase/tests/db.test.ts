@@ -93,6 +93,13 @@ describe('pricing in SQL', () => {
 });
 
 describe('checkout', () => {
+  it('requires a government reference price before checkout', async () => {
+    const item = await itemId('R-0001');
+    await expect(asUser(ids.sales, () => db.query('select public.create_sale($1::uuid[])', [[item]])))
+      .rejects.toThrow(/NO_GOLD_PRICE/);
+    await asUser(ids.account, () => db.query("insert into public.gold_prices(rate, price_per_kyat) values ('G', 8000000)"));
+  });
+
   it('sales user can sell; prices recomputed server-side; items marked sold', async () => {
     const [a, b] = [await itemId('R-0001'), await itemId('N-0001')];
     const sale = await asUser(ids.sales, () => one<{ subtotal: string; total: string; discount: string; voucher_no: string }>(
@@ -214,5 +221,62 @@ describe('role permissions', () => {
     expect(Number(d.s.sales_count)).toBe(0); // the only sale was voided
     expect(Number(d.s.expense_total)).toBe(50000);
     expect(Number(d.s.stock_count)).toBe(221);
+  });
+});
+
+describe('gold rates', () => {
+  it('uses A for the sale and preserves G, gold value and genuine labour for reprints', async () => {
+    const item = await itemId('R-0001');
+    const setRate = (rate: string, price: number) => asUser(ids.account, () => db.query(
+      'insert into public.gold_prices(rate, price_per_kyat) values ($1, $2)', [rate, price]));
+    await expect(setRate('X', 123)).rejects.toThrow(/check constraint/);
+    await setRate('A', 100);
+    await setRate('G', 80);
+    await db.query(`update public.items set weight_kyat=1, weight_pae=0, weight_yway=0, wastage_kyat=0,
+      wastage_pae=0, wastage_yway=0, purity=16, labour_fee=5 where id=$1`, [item]);
+    expect(await one('select public.current_gold_price()::int as price')).toEqual({ price: 100 });
+    const sell = (g: number, total: number) => asUser(ids.sales, () => one(
+      'select * from public.create_sale($1::uuid[], p_expected_total => $2, p_expected_government_price => $3)',
+      [[item], total, g]));
+    await expect(sell(79, 105)).rejects.toThrow(/PRICE_CHANGED/);
+    await expect(sell(80, 85)).rejects.toThrow(/PRICE_CHANGED/);
+    const sale = await sell(80, 105);
+    await setRate('G', 95);
+    await setRate('A', 120);
+    const history = await asUser(ids.account, () => one(`
+      select s.government_price_per_kyat::int, s.gold_price_per_kyat::int, s.total::int,
+        si.government_gold_amount::int, si.labour_fee::int, si.line_price::int
+        from public.sales s join public.sale_items si on si.sale_id = s.id where s.id = $1`, [sale.id]));
+    expect(history).toEqual({ government_price_per_kyat: 80, gold_price_per_kyat: 100,
+      total: 105, government_gold_amount: 80, labour_fee: 5, line_price: 105 });
+  });
+});
+
+describe('cart labour', () => {
+  it('validates sale-only labour, reprices before discount and tax, and preserves the inventory fees', async () => {
+    const a = await itemId('R-0002');
+    const b = await itemId('R-0003');
+    await db.exec(`
+      insert into public.gold_prices(rate, price_per_kyat) values ('A', 100), ('G', 80);
+      update public.settings set tax_percent = 5;
+      update public.items set weight_kyat=1, weight_pae=0, weight_yway=0, wastage_kyat=0,
+        wastage_pae=0, wastage_yway=0, purity=16, labour_fee=10 where code in ('R-0002','R-0003');
+    `);
+    const sell = (fees: Record<string, unknown>, total = 231) => asUser(ids.sales, () => one(
+      `select id, subtotal::int, discount::int, tax::int, total::int from public.create_sale(
+        $1::uuid[], p_labour_fees => $2::jsonb, p_discount => 5, p_expected_total => $3,
+        p_expected_government_price => 80)`, [[a, b], JSON.stringify(fees), total]));
+    for (const invalid of [{ [a]: -1, [b]: 26 }, { [a]: 25 }, { [a]: 1.5, [b]: 23.5 }, { [a]: 25, [b]: null }]) {
+      await expect(sell(invalid)).rejects.toThrow(/BAD_LABOUR/);
+    }
+    await expect(sell({ [a]: 0, [b]: 25 }, 230)).rejects.toThrow(/PRICE_CHANGED/);
+    const sale = await sell({ [a]: 0, [b]: 25 });
+    expect(sale).toMatchObject({ subtotal: 225, discount: 5, tax: 11, total: 231 });
+    expect((await db.query(`select si.labour_fee::int, si.line_price::int, si.government_gold_amount::int,
+      i.labour_fee::int as inventory_labour from public.sale_items si join public.items i on i.id=si.item_id
+      where si.sale_id=$1 order by si.code`, [sale.id])).rows).toEqual([
+      { labour_fee: 0, line_price: 100, government_gold_amount: 80, inventory_labour: 10 },
+      { labour_fee: 25, line_price: 125, government_gold_amount: 80, inventory_labour: 10 },
+    ]);
   });
 });

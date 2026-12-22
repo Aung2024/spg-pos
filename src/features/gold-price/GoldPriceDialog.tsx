@@ -8,16 +8,17 @@ import { errorMessage } from '@/lib/errors';
 import { formatDateTime, formatMMK } from '@/lib/format';
 import { isDemo } from '@/demo/mode';
 import { getDemoStore } from '@/demo/store';
+import type { GoldRate } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 
-export function GoldPriceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function GoldPriceDialog({ rate, open, onClose }: { rate: GoldRate; open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const { session, hasRole } = useAuth();
   const canSet = hasRole('admin', 'account');
   const toast = useToast();
   const qc = useQueryClient();
-  const current = useGoldPrice();
-  const history = useGoldPriceHistory(open);
+  const current = useGoldPrice(rate);
+  const history = useGoldPriceHistory(rate, open);
   const [price, setPrice] = useState<number | null>(null);
   const [note, setNote] = useState('');
 
@@ -33,6 +34,7 @@ export function GoldPriceDialog({ open, onClose }: { open: boolean; onClose: () 
       if (isDemo()) {
         const s = getDemoStore();
         s.goldPrices.unshift({
+          rate,
           id: (s.goldPrices[0]?.id ?? 0) + 1,
           price_per_kyat: Math.round(price!),
           note: note.trim() || null,
@@ -42,8 +44,8 @@ export function GoldPriceDialog({ open, onClose }: { open: boolean; onClose: () 
         });
         return;
       }
-      const { error } = await supabase.from('gold_prices').insert({ price_per_kyat: Math.round(price!), note: note.trim() || null, set_by: session!.user.id });
-      if (error) throw error;
+      const { error } = await supabase.from('gold_prices').insert({ rate, price_per_kyat: Math.round(price!), note: note.trim() || null, set_by: session!.user.id });
+      if (error) throw new Error(error.message);
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: qk.gold });
@@ -53,8 +55,9 @@ export function GoldPriceDialog({ open, onClose }: { open: boolean; onClose: () 
     onError: (e) => toast(errorMessage(e), 'error'),
   });
 
+  const valid = price != null && Number.isSafeInteger(price) && price > 0 && price !== current.data?.price_per_kyat;
   function submit() {
-    if (!price || price <= 0) return;
+    if (!valid || save.isPending) return;
     const old = current.data?.price_per_kyat;
     if (old) {
       const pct = Math.abs((price - old) / old) * 100;
@@ -64,10 +67,10 @@ export function GoldPriceDialog({ open, onClose }: { open: boolean; onClose: () 
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={canSet ? t('gold.set') : t('gold.current')} size="md"
+    <Modal open={open} onClose={onClose} title={t(`gold.${rate}`)} size="md"
       footer={canSet && (<>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="gold" onClick={submit} loading={save.isPending} disabled={!price || price <= 0 || price === current.data?.price_per_kyat}>{t('common.save')}</Button>
+        <Button variant="gold" onClick={submit} loading={save.isPending} disabled={!valid}>{t('common.save')}</Button>
       </>)}>
       <div className="space-y-4">
         {canSet && (

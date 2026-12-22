@@ -2,24 +2,31 @@ import { clsx } from 'clsx';
 import i18n from '@/lib/i18n';
 import { formatDateTime, formatGrams, formatKPY, formatMMK, formatNumber } from '@/lib/format';
 import { wastageKyat, weightKyat } from '@/lib/pricing';
-import type { Sale, Settings } from '@/lib/types';
+import type { Sale, SaleItem, Settings } from '@/lib/types';
+
+export type VoucherDraft = Pick<Sale, 'customer_name' | 'customer_phone' | 'customer_address' | 'seller'
+  | 'created_at' | 'government_price_per_kyat' | 'grams_per_kyat' | 'total' | 'payment_method' | 'note'> & {
+  status: 'draft';
+  sale_items: Omit<SaleItem, 'id' | 'sale_id' | 'category_en' | 'government_gold_amount' | 'line_price'>[];
+};
 
 /**
  * Customer voucher, modelled on the shop's printed voucher (navy/gold header, terms, signatures).
  * Always rendered in Myanmar regardless of the UI language. Sized for A5 portrait.
  */
-export function VoucherPrint({ sale, settings, className }: { sale: Sale; settings: Settings; className?: string }) {
+export function VoucherPrint({ sale, settings, className }: { sale: Sale | VoucherDraft; settings: Settings; className?: string }) {
   const t = i18n.getFixedT('my');
-  const mmk = (v: number) => `${formatMMK(v, false)}`;
+  const draft = sale.status === 'draft';
+  const mmk = (v: number | null) => formatMMK(v, false);
   const gpk = Number(sale.grams_per_kyat);
   const items = sale.sale_items ?? [];
-  const isVoid = sale.status === 'void';
+  const labour = items.reduce((sum, line) => sum + line.labour_fee, 0);
 
   return (
     <div lang="my" className={clsx('relative mx-auto w-full max-w-[148mm] overflow-hidden bg-white text-[11px] leading-relaxed text-slate-900', className)}>
-      {isVoid && (
+      {!draft && sale.status !== 'completed' && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-          <span className="-rotate-12 rounded-xl border-8 border-red-500/60 px-6 py-2 text-6xl font-black text-red-500/60">{t('voucher.void')}</span>
+          <span className="-rotate-12 rounded-xl border-8 border-red-500/60 px-6 py-2 text-6xl font-black text-red-500/60">{t(`voucher.${sale.status}`)}</span>
         </div>
       )}
 
@@ -45,14 +52,15 @@ export function VoucherPrint({ sale, settings, className }: { sale: Sale; settin
           <InfoRow label={t('voucher.name')} value={sale.customer_name} />
           <InfoRow label={t('voucher.date')} value={formatDateTime(sale.created_at)} />
           <InfoRow label={t('voucher.address')} value={sale.customer_address} />
-          <InfoRow label={t('voucher.no')} value={sale.voucher_no} strong />
+          <InfoRow label={t('voucher.no')} value={draft ? t('pos.pendingNo') : sale.voucher_no} strong />
           <InfoRow label={t('voucher.phone')} value={sale.customer_phone} />
           <InfoRow label={t('voucher.seller')} value={sale.seller?.full_name} />
         </div>
 
         <div className="mt-2 flex justify-between rounded px-2 py-1 text-[10px]" style={{ backgroundColor: '#eef2fb' }}>
-          <span>{t('voucher.goldPrice')} ({t('unit.perKyat')})</span>
-          <span className="font-semibold tabular">{mmk(sale.gold_price_per_kyat)} {t('unit.mmk')}</span>
+          <span>{t('gold.G')} ({t('unit.perKyat')})</span>
+          <span className="font-semibold tabular">{sale.government_price_per_kyat == null
+            ? t('gold.noReference') : `${mmk(sale.government_price_per_kyat)} ${t('unit.mmk')}`}</span>
         </div>
 
         {/* Items */}
@@ -65,15 +73,13 @@ export function VoucherPrint({ sale, settings, className }: { sale: Sale; settin
               <Th>{t('item.weight')}</Th>
               <Th>{t('item.wastage')}</Th>
               <Th>{t('item.totalWeight')}</Th>
-              <Th>{t('item.labour')}</Th>
-              <Th className="text-right">{t('voucher.amount')}</Th>
             </tr>
           </thead>
           <tbody>
             {items.map((si, idx) => {
               const w = weightKyat(si, gpk);
               return (
-                <tr key={si.id} className="border-b border-slate-200 align-top">
+                <tr key={si.item_id} className="border-b border-slate-200 align-top">
                   <Td className="text-center">{idx + 1}</Td>
                   <Td>
                     <div className="font-semibold">{si.code}</div>
@@ -83,30 +89,21 @@ export function VoucherPrint({ sale, settings, className }: { sale: Sale; settin
                   <Td className="text-center">{formatKPY(w, t)}<div className="text-slate-500">{formatGrams(w * gpk)}</div></Td>
                   <Td className="text-center">{formatKPY(wastageKyat(si), t)}</Td>
                   <Td className="text-center">{formatKPY(Number(si.total_weight_kyat), t)}</Td>
-                  <Td className="text-right tabular">{si.labour_fee ? mmk(si.labour_fee) : '—'}</Td>
-                  <Td className="text-right font-semibold tabular">{mmk(si.line_price)}</Td>
                 </tr>
               );
             })}
           </tbody>
         </table>
 
-        {/* Totals */}
-        <div className="mt-2 flex justify-end">
-          <table className="w-1/2 text-[11px]">
-            <tbody>
-              <TotalRow label={t('voucher.subtotal')} value={mmk(sale.subtotal)} />
-              {sale.discount > 0 && <TotalRow label={t('voucher.discount')} value={`− ${mmk(sale.discount)}`} />}
-              {sale.tax > 0 && <TotalRow label={t('voucher.tax')} value={mmk(sale.tax)} />}
-              <tr className="text-white" style={{ backgroundColor: '#1d2f69' }}>
-                <td className="px-2 py-1 font-semibold">{t('voucher.total')}</td>
-                <td className="px-2 py-1 text-right text-[13px] font-bold tabular" style={{ color: '#f0cf73' }}>{mmk(sale.total)} {t('unit.mmk')}</td>
-              </tr>
-              <TotalRow label={t('voucher.payment')} value={t(`payment.${sale.payment_method}`)} />
-            </tbody>
-          </table>
+        <div className="mt-2 flex items-center justify-between px-3 py-1 text-navy-800">
+          <span>{t('item.labour')}</span>
+          <span className="font-semibold tabular">{mmk(labour)} {t('unit.mmk')}</span>
         </div>
-        {sale.note && <p className="mt-1 text-[10px] text-slate-600">{t('common.note')}: {sale.note}</p>}
+        <div className="mt-1 flex items-center justify-between gap-3 rounded px-3 py-2 text-white" style={{ backgroundColor: '#1d2f69' }}>
+          <span>{t('voucher.payment')} · {t(`payment.${sale.payment_method}`)}</span>
+          <span className="text-right font-semibold">{t('voucher.total')} <b className="ml-2 text-[14px] tabular" style={{ color: '#f0cf73' }}>{mmk(sale.total)} {t('unit.mmk')}</b></span>
+        </div>
+        {(draft || sale.note) && <p className="mt-1 break-words text-[10px] text-slate-600">{t('common.note')}: {sale.note || '—'}</p>}
 
         {/* Terms & signatures */}
         <div className="mt-3 whitespace-pre-line text-[10px] text-slate-700">{settings.voucher_terms}</div>
@@ -124,7 +121,7 @@ function InfoRow({ label, value, strong }: { label: string; value?: string | nul
   return (
     <div className="flex gap-2 border-b border-dotted border-slate-300 py-0.5">
       <span className="shrink-0 text-slate-600">{label}</span>
-      <span className={clsx('min-w-0 flex-1 truncate text-right', strong && 'font-bold text-navy-800')}>{value || ''}</span>
+      <span className={clsx('min-w-0 flex-1 break-words text-right', strong && 'font-bold text-navy-800')}>{value || ''}</span>
     </div>
   );
 }
@@ -134,12 +131,4 @@ function Th({ children, className }: { children: React.ReactNode; className?: st
 }
 function Td({ children, className }: { children: React.ReactNode; className?: string }) {
   return <td className={clsx('px-1 py-1', className)}>{children}</td>;
-}
-function TotalRow({ label, value }: { label: string; value: string }) {
-  return (
-    <tr className="border-b border-slate-200">
-      <td className="px-2 py-0.5 text-slate-600">{label}</td>
-      <td className="px-2 py-0.5 text-right tabular">{value}</td>
-    </tr>
-  );
 }

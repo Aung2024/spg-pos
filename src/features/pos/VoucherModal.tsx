@@ -6,8 +6,8 @@ import { useSettings } from '@/hooks/data';
 import type { Sale } from '@/lib/types';
 import { VoucherPrint } from './VoucherPrint';
 
-export function VoucherModal({ sale, open, onClose, title, extraActions }: {
-  sale: Sale | null; open: boolean; onClose: () => void; title?: ReactNode; extraActions?: ReactNode;
+export function VoucherModal({ sale, open, onClose, title, extraActions, children }: {
+  sale: Sale | null; open: boolean; onClose: () => void; title?: ReactNode; extraActions?: ReactNode; children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const settings = useSettings();
@@ -25,6 +25,7 @@ export function VoucherModal({ sale, open, onClose, title, extraActions }: {
               <VoucherPrint sale={sale} settings={settings.data} className="shadow" />
             </FitWidth>
           </div>
+          {children}
           <PrintPortal><VoucherPrint sale={sale} settings={settings.data} /></PrintPortal>
         </>
       )}
@@ -33,7 +34,7 @@ export function VoucherModal({ sale, open, onClose, title, extraActions }: {
 }
 
 /** Shrinks the A5 voucher so the on-screen preview fits a phone. Printing stays full size. */
-function FitWidth({ children }: { children: ReactNode }) {
+export function FitWidth({ children }: { children: ReactNode }) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ scale: 1, height: 0 });
@@ -54,7 +55,7 @@ function FitWidth({ children }: { children: ReactNode }) {
     ro.observe(o);
     ro.observe(i);
     return () => ro.disconnect();
-  }, [children]);
+  }, []);
 
   return (
     <div ref={outer} className="w-full">

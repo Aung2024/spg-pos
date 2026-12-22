@@ -26,7 +26,11 @@ export interface Settings {
   voucher_footer: string;
 }
 
+export const GOLD_RATES = ['A', 'G'] as const;
+export type GoldRate = typeof GOLD_RATES[number];
+
 export interface GoldPrice {
+  rate: GoldRate;
   id: number;
   price_per_kyat: number;
   note: string | null;
@@ -69,6 +73,7 @@ export interface SaleItem extends PricedFields {
   labour_fee: number;
   total_weight_kyat: number;
   line_price: number;
+  government_gold_amount: number | null;
 }
 
 export interface Sale {
@@ -77,6 +82,7 @@ export interface Sale {
   customer_name: string | null;
   customer_phone: string | null;
   customer_address: string | null;
+  government_price_per_kyat: number | null;
   gold_price_per_kyat: number;
   grams_per_kyat: number;
   subtotal: number;

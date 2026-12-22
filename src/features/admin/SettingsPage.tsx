@@ -3,6 +3,9 @@ import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, Field, Input, Loading, NumberInput, PageHeader, Textarea, useToast } from '@/components/ui';
+import { useAuth } from '@/auth/AuthProvider';
+import { GoldPriceWidget } from '@/features/gold-price/GoldPriceWidget';
+import { GOLD_RATES } from '@/lib/types';
 import { qk, useCategories, useExpenseCategories, useSettings } from '@/hooks/data';
 import { errorMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -10,16 +13,28 @@ import type { Settings } from '@/lib/types';
 
 export function SettingsPage() {
   const { t } = useTranslation();
-  const settings = useSettings();
+  const { hasRole } = useAuth();
   return (
     <div className="space-y-4">
       <PageHeader title={t('settings.title')} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {GOLD_RATES.map((rate) => <GoldPriceWidget key={rate} rate={rate} />)}
+      </div>
+      {hasRole('admin') && <AdminSettings />}
+    </div>
+  );
+}
+
+function AdminSettings() {
+  const settings = useSettings();
+  return (
+    <>
       {settings.isLoading || !settings.data ? <Loading /> : <SettingsForm initial={settings.data} />}
       <div className="grid gap-4 lg:grid-cols-2">
         <ExpenseCategories />
         <ItemCategories />
       </div>
-    </div>
+    </>
   );
 }
 

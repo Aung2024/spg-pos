@@ -4,7 +4,7 @@ import { isDemo } from '@/demo/mode';
 import { getDemoStore } from '@/demo/store';
 import { itemPrice, totalWeightKyat, weightKyat, DEFAULT_GRAMS_PER_KYAT, type PricedFields } from '@/lib/pricing';
 import { fetchAll, supabase, unwrap } from '@/lib/supabase';
-import type { Category, ExpenseCategory, GoldPrice, Item, Profile, Settings } from '@/lib/types';
+import type { Category, ExpenseCategory, GoldPrice, GoldRate, Item, Profile, Settings } from '@/lib/types';
 
 export const qk = {
   gold: ['gold-price'] as const,
@@ -16,24 +16,54 @@ export const qk = {
   profiles: ['profiles'] as const,
 };
 
-export function useGoldPrice() {
-  return useQuery({
-    queryKey: qk.gold,
-    queryFn: async () => {
-      if (isDemo()) return getDemoStore().goldPrices[0] ?? null;
-      return unwrap(await supabase.from('gold_prices').select('*, setter:profiles(full_name)').order('id', { ascending: false }).limit(1).maybeSingle()) as GoldPrice | null;
-    },
-    staleTime: 60_000,
-  });
+async function currentGoldPrices() {
+  if (isDemo()) {
+    const { goldPrices } = getDemoStore();
+    return {
+      A: goldPrices.find((g) => g.rate === 'A') ?? null,
+      G: goldPrices.find((g) => g.rate === 'G') ?? null,
+      needsMigration: false,
+    };
+  }
+
+  // Read the newest row without referencing a column older installations lack.
+  const latest = () => supabase.from('gold_prices').select('*, setter:profiles(full_name)')
+    .order('id', { ascending: false }).limit(1);
+  const row = unwrap(await latest().maybeSingle()) as GoldPrice | Omit<GoldPrice, 'rate'> | null;
+  if (!row) {
+    const probe = await supabase.from('gold_prices').select('rate').limit(0);
+    if (probe.error?.code !== '42703') unwrap(probe);
+    return { A: null, G: null, needsMigration: !!probe.error };
+  }
+  if (!('rate' in row)) {
+    // The gold_rates migration assigns every pre-existing price to A.
+    return { A: { ...row, rate: 'A' as const }, G: null, needsMigration: true };
+  }
+  const otherRate = row.rate === 'A' ? 'G' : 'A';
+  const other = unwrap(await latest().eq('rate', otherRate).maybeSingle()) as GoldPrice | null;
+  return {
+    A: row.rate === 'A' ? row : other,
+    G: row.rate === 'G' ? row : other,
+    needsMigration: false,
+  };
 }
 
-export function useGoldPriceHistory(enabled = true) {
+export function useGoldPrice(rate: GoldRate = 'A') {
+  const query = useQuery({
+    queryKey: [...qk.gold, 'current'],
+    queryFn: currentGoldPrices,
+    staleTime: 60_000,
+  });
+  return { ...query, data: query.data?.[rate], needsMigration: query.data?.needsMigration ?? false };
+}
+
+export function useGoldPriceHistory(rate: GoldRate, enabled = true) {
   return useQuery({
-    queryKey: qk.goldHistory,
+    queryKey: [...qk.goldHistory, rate],
     enabled,
     queryFn: async () => {
-      if (isDemo()) return getDemoStore().goldPrices;
-      return unwrap(await supabase.from('gold_prices').select('*, setter:profiles(full_name)').order('id', { ascending: false }).limit(30)) as GoldPrice[];
+      if (isDemo()) return getDemoStore().goldPrices.filter((g) => g.rate === rate);
+      return unwrap(await supabase.from('gold_prices').select('*, setter:profiles(full_name)').eq('rate', rate).order('id', { ascending: false }).limit(30)) as GoldPrice[];
     },
   });
 }
@@ -113,7 +143,7 @@ export function useItems() {
 
 /** Live pricing from the current gold price + settings. Display only; checkout reprices on the server. */
 export function usePricing() {
-  const gold = useGoldPrice();
+  const gold = useGoldPrice('A');
   const settings = useSettings();
   const goldPrice = gold.data?.price_per_kyat ?? null;
   const gpk = settings.data?.grams_per_kyat ?? DEFAULT_GRAMS_PER_KYAT;
@@ -123,5 +153,5 @@ export function usePricing() {
   );
   const totalWeightOf = useCallback((item: PricedFields) => totalWeightKyat(item, Number(gpk)), [gpk]);
   const weightOf = useCallback((item: PricedFields) => weightKyat(item, Number(gpk)), [gpk]);
-  return { goldPrice: goldPrice == null ? null : Number(goldPrice), gpk: Number(gpk), priceOf, totalWeightOf, weightOf, ready: gold.isSuccess && settings.isSuccess };
+  return { goldPrice: goldPrice == null ? null : Number(goldPrice), gpk: Number(gpk), priceOf, totalWeightOf, weightOf, error: gold.error ?? settings.error, ready: gold.isSuccess && settings.isSuccess };
 }

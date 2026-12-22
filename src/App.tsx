@@ -34,7 +34,7 @@ export default function App() {
         <Route path="inventory" element={<RequireRole roles={['admin', 'account']}>{page(<InventoryPage />)}</RequireRole>} />
         <Route path="expenses" element={<RequireRole roles={['admin', 'account']}>{page(<ExpensesPage />)}</RequireRole>} />
         <Route path="users" element={<RequireRole roles={['admin']}>{page(<UsersPage />)}</RequireRole>} />
-        <Route path="settings" element={<RequireRole roles={['admin']}>{page(<SettingsPage />)}</RequireRole>} />
+        <Route path="settings" element={<RequireRole roles={['admin', 'account']}>{page(<SettingsPage />)}</RequireRole>} />
       </Route>
       <Route path="*" element={<Home />} />
     </Routes>

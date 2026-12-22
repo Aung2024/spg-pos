@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
-import { GoldPriceWidget } from '@/features/gold-price/GoldPriceWidget';
 import { useGoldPriceRealtime } from '@/hooks/data';
 import type { Role } from '@/lib/types';
 import { LanguageToggle } from './LanguageToggle';
@@ -16,7 +15,7 @@ const NAV: { to: string; key: string; icon: typeof BarChart3; roles: Role[] }[] 
   { to: '/inventory', key: 'nav.inventory', icon: Boxes, roles: ['admin', 'account'] },
   { to: '/expenses', key: 'nav.expenses', icon: Wallet, roles: ['admin', 'account'] },
   { to: '/users', key: 'nav.users', icon: Users, roles: ['admin'] },
-  { to: '/settings', key: 'nav.settings', icon: Settings, roles: ['admin'] },
+  { to: '/settings', key: 'nav.settings', icon: Settings, roles: ['admin', 'account'] },
 ];
 
 export function Layout() {
@@ -67,8 +66,7 @@ export function Layout() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="no-print flex min-w-0 items-center gap-2 bg-navy-700 px-2 pb-1.5 text-white shadow pt-[max(0.375rem,env(safe-area-inset-top))] sm:gap-3 sm:px-4 sm:pb-2 sm:pt-[max(0.5rem,env(safe-area-inset-top))]">
           <button className="shrink-0 rounded-lg p-2 hover:bg-navy-800 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Menu" aria-expanded={mobileOpen}><Menu /></button>
-          <GoldPriceWidget />
-          <LanguageToggle dark />
+          <div className="ml-auto"><LanguageToggle dark /></div>
         </header>
         <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <Outlet />

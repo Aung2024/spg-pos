@@ -1,19 +1,23 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { Plus, ScanLine, ShoppingBag, Trash2, X } from 'lucide-react';
+import { Camera, Maximize2, Plus, ScanLine, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, ErrorBox, Field, Input, Loading, Modal, NumberInput, Select, useToast } from '@/components/ui';
-import { qk, useCategories, useItems, usePricing, useSettings } from '@/hooks/data';
+import { qk, useCategories, useGoldPrice, useItems, usePricing, useSettings } from '@/hooks/data';
 import { errorMessage } from '@/lib/errors';
 import { catName, formatKPY, formatMMK } from '@/lib/format';
-import { excelRound } from '@/lib/pricing';
+import { excelRound, withCartLabour } from '@/lib/pricing';
 import { isDemo } from '@/demo/mode';
 import { demoCreateSale } from '@/demo/store';
 import { supabase } from '@/lib/supabase';
 import { PAYMENT_METHODS, type Item, type PaymentMethod, type Sale } from '@/lib/types';
 import { fetchSale } from '@/features/sales/api';
-import { VoucherModal } from './VoucherModal';
+import { FitWidth, VoucherModal } from './VoucherModal';
+import { VoucherPrint, type VoucherDraft } from './VoucherPrint';
+import { CameraScanner } from './CameraScanner';
+import { useBarcodeScanner } from './useBarcodeScanner';
 
 const MAX_LIST = 120;
 
@@ -21,10 +25,14 @@ export function PosPage() {
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
+  const { profile } = useAuth();
   const itemsQ = useItems();
   const cats = useCategories();
   const settings = useSettings();
-  const { goldPrice, priceOf, totalWeightOf } = usePricing();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const government = useGoldPrice('G');
+  const governmentPrice = government.data?.price_per_kyat ?? null;
+  const { goldPrice, priceOf, totalWeightOf, gpk, ready, error: pricingError } = usePricing();
   const scanRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState('');
@@ -32,16 +40,18 @@ export function PosPage() {
   const [cart, setCart] = useState<string[]>([]);
   const [customer, setCustomer] = useState({ name: '', phone: '', address: '' });
   const [discount, setDiscount] = useState<number | null>(null);
+  const [labourText, setLabourText] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentMethod>('cash');
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [lastSale, setLastSale] = useState<Sale | null>(null);
   const finePointer = useRef(typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches);
 
   const inStock = useMemo(() => (itemsQ.data ?? []).filter((i) => i.status === 'in_stock'), [itemsQ.data]);
   const byId = useMemo(() => new Map(inStock.map((i) => [i.id, i])), [inStock]);
-  const byCode = useMemo(() => new Map(inStock.map((i) => [i.code, i])), [inStock]);
+  const byCode = useMemo(() => new Map(inStock.map((i) => [i.code.trim().toUpperCase(), i])), [inStock]);
   const catById = useMemo(() => new Map((cats.data ?? []).map((c) => [c.id, c])), [cats.data]);
 
   const filtered = useMemo(() => {
@@ -55,47 +65,69 @@ export function PosPage() {
   }, [byId, itemsQ.isSuccess]);
 
   // Tell the cashier when the gold price moves under an open cart.
-  const prevGold = useRef(goldPrice);
+  const prevGold = useRef({ governmentPrice, goldPrice });
   useEffect(() => {
-    if (prevGold.current != null && goldPrice != null && goldPrice !== prevGold.current && cart.length) toast(t('pos.priceChanged'), 'info');
-    prevGold.current = goldPrice;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goldPrice]);
+    const prev = prevGold.current;
+    if (prev.goldPrice != null && prev.governmentPrice != null && cart.length
+        && (goldPrice !== prev.goldPrice || governmentPrice !== prev.governmentPrice)) {
+      setConfirming(false);
+      toast(t('pos.priceChanged'), 'info');
+    }
+    prevGold.current = { governmentPrice, goldPrice };
+  }, [governmentPrice, goldPrice, cart.length, t, toast]);
 
-  const cartItems = cart.map((id) => byId.get(id)).filter((x): x is Item => !!x);
+  const selected = cart.map((id) => byId.get(id)).filter((x): x is Item => !!x);
+  const defaultLabour = selected.reduce((sum, item) => sum + item.labour_fee, 0);
+  const labour = labourText && selected.length ? Number(labourText) : defaultLabour;
+  const cartItems = withCartLabour(selected, labour);
+  useEffect(() => {
+    if (!cart.length) setLabourText(null);
+  }, [cart.length]);
   const subtotal = cartItems.reduce((s, i) => s + (priceOf(i) ?? 0), 0);
-  const disc = Math.min(Math.max(discount ?? 0, 0), subtotal);
+  const disc = Math.min(Math.max(Math.round(discount ?? 0), 0), subtotal);
   const taxPct = Number(settings.data?.tax_percent ?? 0);
   const tax = excelRound(((subtotal - disc) * taxPct) / 100);
   const total = subtotal - disc + tax;
+  const canCheckout = ready && government.isSuccess && governmentPrice != null && cartItems.length > 0 && goldPrice != null && (discount ?? 0) <= subtotal && Number.isSafeInteger(total);
 
   function add(item: Item) {
     if (cart.includes(item.id)) {
       toast(t('pos.alreadyInCart', { code: item.code }), 'info');
       return;
     }
-    setCart((c) => [...c, item.id]);
+    setCart((c) => c.includes(item.id) ? c : [...c, item.id]);
   }
 
-  function onScanKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const code = query.trim().toUpperCase();
-    if (!code) return;
-    const exact = byCode.get(code);
-    const pick = exact ?? (filtered.length === 1 ? filtered[0] : null);
-    if (pick) {
-      add(pick);
-      setQuery('');
-    } else {
-      toast(t('pos.notFound', { code }), 'error');
+  function scan(raw: string, silent = false) {
+    const code = raw.trim().toUpperCase();
+    const item = byCode.get(code);
+    if (!item) {
+      if (!silent) toast(t('pos.notFound', { code }), 'error');
+      return;
     }
+    add(item);
+    setQuery('');
+    if (finePointer.current) scanRef.current?.focus({ preventScroll: true });
+  }
+
+  useBarcodeScanner(scanRef, scan, itemsQ.isSuccess && !confirming && !lastSale && !cameraOpen && !cartOpen);
+
+  function onScanKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.isDefaultPrevented() || e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== 'Tab')) return;
+    const code = e.currentTarget.value.trim().toUpperCase();
+    if (!code || (e.key === 'Tab' && (e.shiftKey || !byCode.has(code)))) return;
+    e.preventDefault();
+    // Preserve Enter-to-pick for a unique manual search. Camera and background scans always match an exact code.
+    const unique = filtered.length === 1 && query.trim().toUpperCase() === code ? filtered[0] : undefined;
+    scan(byCode.has(code) ? code : unique?.code ?? code);
+    e.currentTarget.select();
   }
 
   function reset() {
     setCart([]);
     setCustomer({ name: '', phone: '', address: '' });
     setDiscount(null);
+    setLabourText(null);
     setPayment('cash');
     setNote('');
     setQuery('');
@@ -104,8 +136,12 @@ export function PosPage() {
 
   const checkout = useMutation({
     mutationFn: async () => {
+      const labourFees = labour === defaultLabour ? undefined
+        : Object.fromEntries(cartItems.map((item) => [item.id, item.labour_fee]));
       if (isDemo()) {
         return demoCreateSale({
+          labourFees,
+          expectedGovernmentPrice: governmentPrice,
           itemIds: cart,
           customer,
           discount: Math.round(disc),
@@ -115,6 +151,8 @@ export function PosPage() {
         });
       }
       const { data, error } = await supabase.rpc('create_sale', {
+        p_labour_fees: labourFees,
+        p_expected_government_price: governmentPrice,
         p_item_ids: cart,
         p_customer: customer,
         p_discount: Math.round(disc),
@@ -122,7 +160,8 @@ export function PosPage() {
         p_note: note || null,
         p_expected_total: total,
       });
-      if (error) throw error;
+      if (error?.code === 'PGRST202' && labourFees) throw new Error(t('pos.labourUpdateRequired'));
+      if (error) throw new Error(error.message);
       return fetchSale((data as Sale).id);
     },
     onSuccess: (sale) => {
@@ -132,6 +171,8 @@ export function PosPage() {
       toast(t('pos.saleDone'));
       reset();
       void qc.invalidateQueries({ queryKey: qk.items });
+      void qc.invalidateQueries({ queryKey: ['sales'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (e) => {
       setConfirming(false);
@@ -144,8 +185,20 @@ export function PosPage() {
   if (itemsQ.isLoading) return <Loading />;
   if (itemsQ.error) return <ErrorBox error={itemsQ.error} onRetry={() => itemsQ.refetch()} />;
 
+  const draft: VoucherDraft = {
+    status: 'draft', created_at: new Date().toISOString(), seller: profile,
+    customer_name: customer.name, customer_phone: customer.phone, customer_address: customer.address,
+    government_price_per_kyat: governmentPrice, grams_per_kyat: Number(gpk),
+    total, payment_method: payment, note,
+    sale_items: cartItems.map((item) => ({
+      ...item, item_id: item.id, category_my: catById.get(item.category_id)?.name_my ?? '',
+      total_weight_kyat: totalWeightOf(item),
+    })).sort((a, b) => a.code.localeCompare(b.code)),
+  };
+  const preview = settings.data && ready && government.isSuccess && <VoucherPrint sale={draft} settings={settings.data} />;
+
   const cartCard = (
-    <Card className="h-fit lg:sticky lg:top-0" title={<span className="flex items-center gap-2"><ShoppingBag className="h-5 w-5 text-gold-600" />{t('pos.cart')} ({cartItems.length})</span>}
+    <Card className="h-fit" title={<span className="flex items-center gap-2"><ShoppingBag className="h-5 w-5 text-gold-600" />{t('pos.cart')} ({cartItems.length})</span>}
       actions={cartItems.length > 0 && <Button variant="ghost" size="sm" onClick={reset}><Trash2 className="h-4 w-4" />{t('pos.clear')}</Button>}>
       <div className="divide-y divide-slate-100">
         {cartItems.length === 0 && <p className="p-6 text-center text-sm text-slate-500">{t('pos.emptyCart')}</p>}
@@ -168,14 +221,28 @@ export function PosPage() {
         </div>
         <Field label={t('pos.customerAddress')}><Input value={customer.address} onChange={(e) => setCustomer({ ...customer, address: e.target.value })} /></Field>
         <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-          <Field label={t('pos.discount')}><NumberInput value={discount} onChange={setDiscount} /></Field>
+          <Field label={`${t('item.labour')} (${t('unit.mmk')})`}>
+            <Input aria-label={t('item.labour')} inputMode="numeric" className="tabular"
+              disabled={!selected.length} value={labourText ?? String(defaultLabour)}
+              placeholder={String(defaultLabour)} onFocus={(e) => e.currentTarget.select()}
+              onBlur={() => { if (labourText === '') setLabourText(null); }}
+              onChange={(e) => {
+                const value = e.target.value.replace(/,/g, '');
+                if (/^\d*$/.test(value) && Number.isSafeInteger(Number(value))) {
+                  setLabourText(value ? String(Number(value)) : '');
+                }
+              }} />
+          </Field>
+          <Field label={t('pos.discount')}><NumberInput aria-label={t('pos.discount')} value={discount} onChange={setDiscount} /></Field>
+        </div>
+        <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
           <Field label={t('pos.payment')}>
             <Select value={payment} onChange={(e) => setPayment(e.target.value as PaymentMethod)}>
               {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{t(`payment.${m}`)}</option>)}
             </Select>
           </Field>
+          <Field label={t('common.note')}><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         </div>
-        <Field label={t('common.note')}><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
 
         <dl className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
           <Row label={t('pos.subtotal')} value={formatMMK(subtotal)} />
@@ -187,11 +254,14 @@ export function PosPage() {
           </div>
         </dl>
         {(discount ?? 0) > subtotal && <p className="text-xs text-red-600">{t('errors.BAD_DISCOUNT')}</p>}
-        <Button variant="gold" size="lg" className="w-full" disabled={!cartItems.length || goldPrice == null || (discount ?? 0) > subtotal}
+        <Button variant="gold" size="lg" className="w-full" disabled={!canCheckout}
           onClick={() => setConfirming(true)}>
           {t('pos.checkout')}
         </Button>
-        {goldPrice == null && <p className="text-xs text-red-600">{t('errors.NO_GOLD_PRICE')}</p>}
+        {pricingError && <ErrorBox error={pricingError} />}
+        {ready && (goldPrice == null || governmentPrice == null) && <p className="text-xs text-red-600">
+          {government.needsMigration ? t('gold.migrationRequired') : t('errors.NO_GOLD_PRICE')}
+        </p>}
       </div>
     </Card>
   );
@@ -203,7 +273,12 @@ export function PosPage() {
         <div className="relative">
           <ScanLine className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
           <Input ref={scanRef} autoFocus={finePointer.current} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onScanKey}
-            placeholder={t('pos.scanPlaceholder')} className="py-3 pl-10 text-base" />
+            autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+            placeholder={t('pos.scanPlaceholder')} className="py-3 pl-10 pr-12 text-base" />
+          <button type="button" aria-label={t('pos.camera')} title={t('pos.camera')} onClick={() => setCameraOpen(true)}
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md bg-navy-50 p-2.5 text-navy-700 hover:bg-navy-100">
+            <Camera className="h-5 w-5" />
+          </button>
         </div>
         <div className="flex flex-wrap gap-2">
           <Chip active={catId === 'all'} onClick={() => setCatId('all')}>{t('common.all')} ({inStock.length})</Chip>
@@ -234,11 +309,18 @@ export function PosPage() {
         {filtered.length > MAX_LIST && <p className="text-center text-xs text-slate-500">+{filtered.length - MAX_LIST} … {t('common.search')}</p>}
       </div>
 
-      <div className={clsx('lg:static lg:z-auto lg:block lg:overflow-visible lg:bg-transparent lg:p-0', cartOpen ? 'fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-slate-50 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'hidden')}>
+      <div className={clsx('min-w-0 lg:sticky lg:top-0 lg:z-auto lg:block lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:bg-transparent lg:p-0', cartOpen ? 'fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-slate-50 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'hidden')}>
         <div className="mb-2 flex justify-end lg:hidden">
           <button type="button" onClick={() => setCartOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-200" aria-label={t('common.close')}><X className="h-5 w-5" /></button>
         </div>
         {cartCard}
+        {preview && <Card className="mt-3" title={t('pos.preview')} actions={
+          <Button variant="secondary" size="sm" onClick={() => setPreviewOpen(true)}>
+            <Maximize2 className="h-4 w-4" />{t('pos.expand')}
+          </Button>
+        }>
+          <div className="p-2"><FitWidth>{preview}</FitWidth></div>
+        </Card>}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-3 pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
@@ -248,12 +330,18 @@ export function PosPage() {
         </button>
       </div>
 
+      {cameraOpen && <CameraScanner onClose={() => setCameraOpen(false)} onScan={(code) => { setCameraOpen(false); scan(code); }} />}
+      <Modal open={previewOpen} onClose={() => setPreviewOpen(false)} title={t('pos.preview')} size="lg">
+        <div className="min-w-[148mm]">{preview}</div>
+      </Modal>
       <Modal open={confirming} onClose={() => setConfirming(false)} title={t('pos.checkout')} size="sm"
         footer={<>
           <Button variant="secondary" onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
-          <Button variant="gold" autoFocus loading={checkout.isPending} onClick={() => checkout.mutate()}>{t('common.confirm')}</Button>
+          <Button variant="gold" autoFocus disabled={!canCheckout} loading={checkout.isPending} onClick={() => checkout.mutate()}>{t('common.confirm')}</Button>
         </>}>
         <p>{t('pos.confirmCheckout', { total: formatMMK(total) })}</p>
+        <p className="mt-2 text-sm">{t('item.labour')} · {formatMMK(labour)}</p>
+        <p className="mt-2 text-sm">{t('gold.G')} · {formatMMK(governmentPrice)}</p>
         <p className="mt-2 text-sm text-slate-500">{cartItems.map((i) => i.code).join(', ')} · {t(`payment.${payment}`)}</p>
       </Modal>
 

@@ -23,9 +23,11 @@ const en = {
     banner: 'Demo mode — data stays in this browser only',
   },
   gold: {
+    migrationRequired: 'Checkout and price changes are paused. Ask your administrator to apply the gold rates database update, then set G in Settings.',
+    A: 'A · Actual gold price', G: 'G · Government gold price', noReference: 'Not recorded',
     current: 'Gold price', set: 'Set gold price', newPrice: 'New price per kyat (MMK)', history: 'Price history',
     notSet: 'Not set', setBy: 'Set by', updated: 'Gold price updated', confirmBig: 'This changes the price by {{pct}}%. Continue?',
-    help: 'Price of 1 kyat of pure (16 pae) gold. All item prices update immediately.',
+    help: 'Price of 1 kyat of pure (16 pae) gold. A sets selling prices. G is the voucher reference. The price breakdown is available in Sales.',
   },
   item: {
     code: 'Code', name: 'Item name', category: 'Category', purity: 'Purity (pae)', weight: 'Weight', grams: 'Grams',
@@ -45,9 +47,12 @@ const en = {
     soldWarning: 'This item is sold. Changing it does not change the voucher.',
     importTitle: 'Import from Excel', importHelp: 'Choose the inventory workbook (same layout as “SPG Inventory.xlsx”). Items are matched by code: existing codes are updated, new codes are added. Sold items stay sold.',
     importPreview: '{{count}} items found', importRun: 'Import {{count}} items', importDone: 'Imported {{count}} items',
-    importWarnings: 'Warnings', importPriceNote: 'Workbook gold price: {{price}} (not applied — set it from the gold price button).',
+    importWarnings: 'Warnings', importPriceNote: 'Workbook gold price: {{price}} (not applied — set it in Settings).',
   },
   pos: {
+    labourUpdateRequired: 'The database needs the labour fee update before this sale can be saved.',
+    camera: 'Scan barcode', cameraHint: 'Center the entire barcode in the frame.', cameraError: 'Camera unavailable. Allow camera access on an HTTPS connection or enter the item code.',
+    preview: 'Voucher preview', expand: 'Enlarge', pendingNo: 'Assigned at checkout',
     title: 'Point of Sale', scanPlaceholder: 'Scan or type item code, press Enter…', cart: 'Cart', emptyCart: 'Scan or tap an item to add it',
     customer: 'Customer', customerName: 'Name', customerPhone: 'Phone', customerAddress: 'Address',
     discount: 'Discount', tax: 'Tax', subtotal: 'Subtotal', grandTotal: 'Total', payment: 'Payment',
@@ -57,6 +62,8 @@ const en = {
   },
   payment: { cash: 'Cash', kbzpay: 'KBZPay', wavepay: 'WavePay', ayapay: 'AYA Pay', bank: 'Bank transfer' },
   sales: {
+    breakdown: 'Internal price breakdown',
+    referenceValue: 'Gold value at G', difference: 'Gold price difference',
     title: 'Sales', voucherNo: 'Voucher no.', time: 'Time', items: 'Items', seller: 'Seller', void: 'Void sale',
     voidReason: 'Reason for voiding', voided: 'Voided', voidConfirm: 'Void this sale? Its items go back into stock.',
     completed: 'Completed', count: '{{count}} sales', reprint: 'Print voucher', goldUsed: 'Gold price used',
@@ -90,7 +97,7 @@ const en = {
   errors: {
     ITEM_NOT_AVAILABLE: 'One or more items were already sold or removed. The cart has been refreshed.',
     PRICE_CHANGED: 'The gold price changed while you were selling. Prices in the cart are updated — please check the new total.',
-    EMPTY_CART: 'The cart is empty.', NO_GOLD_PRICE: 'Set the gold price before selling.',
+    EMPTY_CART: 'The cart is empty.', NO_GOLD_PRICE: 'Set both A and G gold prices in Settings before selling.',
     BAD_DISCOUNT: 'Discount must be between 0 and the subtotal.', FORBIDDEN: 'You do not have permission to do that.',
     REASON_REQUIRED: 'Please give a reason.', NOT_FOUND: 'Not found or already changed.',
     LAST_ADMIN: 'There must be at least one active admin.', DUPLICATE_CODE: 'That item code already exists.',

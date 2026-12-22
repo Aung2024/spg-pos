@@ -1,7 +1,7 @@
 import sample from './sample-items.json';
-import { itemPrice, totalWeightKyat } from '@/lib/pricing';
+import { governmentGoldAmount, itemPrice, totalWeightKyat } from '@/lib/pricing';
 import type {
-  Category, Expense, ExpenseCategory, GoldPrice, Item, Profile, Sale, SaleItem, Settings,
+  Category, Expense, ExpenseCategory, GoldPrice, GoldRate, Item, Profile, Sale, SaleItem, Settings,
 } from '@/lib/types';
 
 const CATEGORIES: Category[] = [
@@ -107,6 +107,7 @@ function createStore(role: Profile['role'] = 'admin'): DemoStore {
     },
     goldPrices: [{
       id: 1,
+      rate: 'A',
       price_per_kyat: sample.goldPricePerKyat,
       note: 'Demo seed from Excel',
       set_by: ADMIN.id,
@@ -153,24 +154,30 @@ export function demoDeleteItem(id: string): void {
   s.items = next;
 }
 
-export function demoCurrentGold(): number {
-  return getDemoStore().goldPrices[0]?.price_per_kyat ?? 0;
+export function demoCurrentGold(rate: GoldRate = 'A'): number {
+  return getDemoStore().goldPrices.find((g) => g.rate === rate)?.price_per_kyat ?? 0;
 }
 
 export function demoCreateSale(input: {
   itemIds: string[];
+  labourFees?: Record<string, number>;
   customer: { name: string; phone: string; address: string };
   discount: number;
   payment: Sale['payment_method'];
   note: string | null;
   expectedTotal: number;
+  expectedGovernmentPrice: number | null;
 }): Sale {
   const s = getDemoStore();
   const gold = demoCurrentGold();
+  const government = demoCurrentGold('G');
+  if (!gold || !government) throw new Error('NO_GOLD_PRICE');
+  if (government !== input.expectedGovernmentPrice) throw new Error('PRICE_CHANGED');
   const gpk = Number(s.settings.grams_per_kyat);
   const taxPct = Number(s.settings.tax_percent);
-  const items = s.items.filter((i) => input.itemIds.includes(i.id) && i.status === 'in_stock');
-  if (items.length !== input.itemIds.length) throw new Error('ITEM_NOT_AVAILABLE');
+  const stock = s.items.filter((i) => input.itemIds.includes(i.id) && i.status === 'in_stock');
+  if (stock.length !== input.itemIds.length) throw new Error('ITEM_NOT_AVAILABLE');
+  const items = stock.map((i) => ({ ...i, labour_fee: input.labourFees?.[i.id] ?? i.labour_fee }));
 
   const subtotal = items.reduce((sum, i) => sum + (itemPrice(i, gold, gpk) ?? 0), 0);
   const discount = Math.min(Math.max(input.discount, 0), subtotal);
@@ -204,6 +211,7 @@ export function demoCreateSale(input: {
       labour_fee: i.labour_fee,
       total_weight_kyat: totalWeightKyat(i, gpk),
       line_price: itemPrice(i, gold, gpk) ?? 0,
+      government_gold_amount: governmentGoldAmount(i, government, gpk),
     };
   });
 
@@ -213,6 +221,7 @@ export function demoCreateSale(input: {
     customer_name: input.customer.name || null,
     customer_phone: input.customer.phone || null,
     customer_address: input.customer.address || null,
+    government_price_per_kyat: government,
     gold_price_per_kyat: gold,
     grams_per_kyat: gpk,
     subtotal,
@@ -230,7 +239,7 @@ export function demoCreateSale(input: {
     sale_items,
   };
 
-  for (const i of items) i.status = 'sold';
+  for (const i of stock) i.status = 'sold';
   s.sales.unshift(sale);
   return sale;
 }

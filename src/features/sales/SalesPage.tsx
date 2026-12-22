@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/auth/AuthProvider';
 import { DateRange, type Range } from '@/components/DateRange';
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Loading, Modal, PageHeader, useToast } from '@/components/ui';
+import { getDemoStore } from '@/demo/store';
+import { SaleBreakdown } from './SaleBreakdown';
 import { VoucherModal } from '@/features/pos/VoucherModal';
 import { qk } from '@/hooks/data';
 import { errorMessage } from '@/lib/errors';
@@ -14,7 +16,7 @@ import { fetchSale, SALE_SELECT } from './api';
 
 export function SalesPage() {
   const { t } = useTranslation();
-  const { hasRole } = useAuth();
+  const { hasRole, demo } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
   const [range, setRange] = useState<Range>({ from: yangonToday(), to: yangonToday() });
@@ -24,9 +26,10 @@ export function SalesPage() {
   const [reason, setReason] = useState('');
 
   const sales = useQuery({
-    queryKey: ['sales', range],
+    queryKey: ['sales', range, demo],
     queryFn: () => {
       const [start, end] = yangonDayBounds(range.from, range.to);
+      if (demo) return structuredClone(getDemoStore().sales.filter((s) => s.created_at >= start && s.created_at < end));
       return fetchAll<Sale>((from, to) => supabase.from('sales').select(SALE_SELECT)
         .gte('created_at', start).lt('created_at', end).order('created_at', { ascending: false }).range(from, to));
     },
@@ -125,7 +128,9 @@ export function SalesPage() {
       <VoucherModal open={!!openId} sale={detail.data ?? null} onClose={() => setOpenId(null)}
         extraActions={hasRole('admin') && detail.data?.status === 'completed' && (
           <Button variant="danger" onClick={() => setVoiding(true)}>{t('sales.void')}</Button>
-        )} />
+        )}>
+        {detail.data && <SaleBreakdown sale={detail.data} />}
+      </VoucherModal>
 
       <Modal open={voiding} onClose={() => setVoiding(false)} title={t('sales.void')} size="sm"
         footer={<>
