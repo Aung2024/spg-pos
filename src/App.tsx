@@ -6,6 +6,7 @@ import { Layout } from '@/components/Layout';
 import { Loading } from '@/components/ui';
 import { lazy, Suspense, type ReactNode } from 'react';
 
+const TasksPage = lazy(() => import('@/features/tasks/TasksPage').then((m) => ({ default: m.TasksPage })));
 const SettingsPage = lazy(() => import('@/features/admin/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const UsersPage = lazy(() => import('@/features/admin/UsersPage').then((m) => ({ default: m.UsersPage })));
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -30,6 +31,7 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="dashboard" element={<RequireRole roles={['admin']}>{page(<DashboardPage />)}</RequireRole>} />
         <Route path="pos" element={<RequireRole roles={['admin', 'sales']}>{page(<PosPage />)}</RequireRole>} />
+        <Route path="tasks" element={page(<TasksPage />)} />
         <Route path="sales" element={page(<SalesPage />)} />
         <Route path="inventory" element={<RequireRole roles={['admin', 'account']}>{page(<InventoryPage />)}</RequireRole>} />
         <Route path="expenses" element={<RequireRole roles={['admin', 'account']}>{page(<ExpensesPage />)}</RequireRole>} />

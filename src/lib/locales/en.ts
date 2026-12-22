@@ -2,7 +2,14 @@ const en = {
   app: { name: 'Shwe Pin Gyi POS', short: 'SPG POS' },
   unit: { mmk: 'Ks', kyat: 'K', pae: 'P', yway: 'Y', kyatFull: 'Kyat', paeFull: 'Pae', ywayFull: 'Yway', gram: 'g', perKyat: 'per kyat (16 pae gold)' },
   role: { admin: 'Admin', account: 'Account', sales: 'Sales' },
-  nav: { dashboard: 'Dashboard', pos: 'POS', sales: 'Sales', inventory: 'Inventory', expenses: 'Expenses', users: 'Users', settings: 'Settings', logout: 'Log out' },
+  nav: { tasks: 'Tasks', dashboard: 'Dashboard', pos: 'POS', sales: 'Sales', inventory: 'Inventory', expenses: 'Expenses', users: 'Users', settings: 'Settings', logout: 'Log out' },
+  tasks: {
+    title: 'Task board', add: 'Add task', edit: 'Edit task', name: 'Task title', notes: 'Details',
+    assignee: 'Assignee', unassigned: 'Unassigned', due: 'Due date', overdue: 'Overdue', noDate: 'No deadline',
+    todo: 'To do', doing: 'In progress', done: 'Done', move: 'Move {{title}}', all: 'All tasks', mine: 'My tasks',
+    empty: 'No tasks', remove: 'Delete “{{title}}”?', changed: 'This task changed. Reopen it before editing.',
+    inactive: 'Choose an active team member.', local: 'Local preview · Tasks are saved in this browser only. Assignees cannot see them yet.',
+  },
   common: {
     save: 'Save', cancel: 'Cancel', close: 'Close', edit: 'Edit', delete: 'Delete', add: 'Add', search: 'Search',
     loading: 'Loading…', saving: 'Saving…', all: 'All', none: 'None', yes: 'Yes', no: 'No', confirm: 'Confirm',

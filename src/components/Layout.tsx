@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { BarChart3, Boxes, LogOut, Menu, Receipt, ScrollText, Settings, ShoppingCart, Users, Wallet, X } from 'lucide-react';
+import { BarChart3, Boxes, Columns3, LogOut, Menu, Receipt, ScrollText, Settings, ShoppingCart, Users, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router-dom';
@@ -12,6 +12,7 @@ const NAV: { to: string; key: string; icon: typeof BarChart3; roles: Role[] }[] 
   { to: '/dashboard', key: 'nav.dashboard', icon: BarChart3, roles: ['admin'] },
   { to: '/pos', key: 'nav.pos', icon: ShoppingCart, roles: ['admin', 'sales'] },
   { to: '/sales', key: 'nav.sales', icon: ScrollText, roles: ['admin', 'account', 'sales'] },
+  { to: '/tasks', key: 'nav.tasks', icon: Columns3, roles: ['admin', 'account', 'sales'] },
   { to: '/inventory', key: 'nav.inventory', icon: Boxes, roles: ['admin', 'account'] },
   { to: '/expenses', key: 'nav.expenses', icon: Wallet, roles: ['admin', 'account'] },
   { to: '/users', key: 'nav.users', icon: Users, roles: ['admin'] },
